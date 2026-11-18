@@ -1,0 +1,19 @@
+{
+  "name": "puffle-hub-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hub: liga puffles a bots de IA (sessões pty/headless). Escuta só em 127.0.0.1.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@lydell/node-pty": "^1.1.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "ws": "^8.18.0"
+  }
+}

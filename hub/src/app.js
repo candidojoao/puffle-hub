@@ -1,0 +1,204 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { WebSocketServer } from 'ws'
+import { config } from './config.js'
+import { secretMatches, originAllowed, TokenStore } from './auth.js'
+import { BotRegistry } from './registry.js'
+import { SessionManager } from './sessions.js'
+import * as claude from './adapters/claude-code.js'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const MAX_BODY = 2 * 1024 * 1024
+
+const STATIC = {
+    '/': ['public/test.html', 'text/html; charset=utf-8'],
+    '/vendor/xterm.js': ['node_modules/@xterm/xterm/lib/xterm.js', 'text/javascript'],
+    '/vendor/xterm.css': ['node_modules/@xterm/xterm/css/xterm.css', 'text/css'],
+    '/vendor/addon-fit.js': ['node_modules/@xterm/addon-fit/lib/addon-fit.js', 'text/javascript']
+}
+
+function send(res, status, body) {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify(body))
+}
+
+async function readJson(req) {
+    const chunks = []
+    let size = 0
+    for await (const chunk of req) {
+        size += chunk.length
+        if (size > MAX_BODY) throw Object.assign(new Error('corpo grande demais'), { status: 413 })
+        chunks.push(chunk)
+    }
+    if (!size) return {}
+    try {
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    } catch {
+        throw Object.assign(new Error('JSON inválido'), { status: 400 })
+    }
+}
+
+export function createHub() {
+    const registry = new BotRegistry()
+    const sessions = new SessionManager(registry)
+    const tokens = new TokenStore(config.tokenTtlMs)
+    const server = createServer()
+    const wss = new WebSocketServer({ noServer: true })
+    const eventClients = new Set()
+
+    const allowedOrigins = () => [
+        ...config.allowedOrigins,
+        `http://127.0.0.1:${config.port}`,
+        `http://localhost:${config.port}`
+    ]
+
+    function broadcast(message) {
+        const data = JSON.stringify(message)
+        for (const ws of eventClients) if (ws.readyState === 1) ws.send(data)
+    }
+    sessions.on('status', ({ petId, status }) => broadcast({ type: 'status', petId, status }))
+    sessions.on('reply', ({ petId, short, full }) => broadcast({ type: 'reply', petId, short, full }))
+
+    server.on('request', async (req, res) => {
+        try {
+            const url = new URL(req.url, 'http://hub.local')
+            const path = url.pathname
+
+            if (req.method === 'GET' && path === '/health') return send(res, 200, { ok: true })
+
+            if (req.method === 'GET' && STATIC[path]) {
+                const [file, type] = STATIC[path]
+                const body = await readFile(root + file)
+                res.writeHead(200, { 'Content-Type': type })
+                return res.end(body)
+            }
+
+            if (!secretMatches(req.headers['x-hub-secret'], config.secret)) {
+                return send(res, 401, { error: 'não autorizado' })
+            }
+
+            const parts = path.split('/').filter(Boolean)
+            const [resource, id, action] = parts
+
+            if (req.method === 'GET' && resource === 'providers' && !id) {
+                const cc = await claude.healthCheck()
+                return send(res, 200, {
+                    providers: config.providers.map(p => ({
+                        provider: p,
+                        implemented: p === 'claude-code',
+                        ...(p === 'claude-code' ? cc : { ok: false, detail: 'adapter ainda não implementado' })
+                    }))
+                })
+            }
+
+            if (resource === 'bots') {
+                if (!id && req.method === 'GET') return send(res, 200, { bots: registry.list() })
+                if (!id && req.method === 'POST') {
+                    const result = registry.register(await readJson(req))
+                    return result.error ? send(res, 400, { error: result.error }) : send(res, 201, { bot: result.bot })
+                }
+                const bot = registry.get(id)
+                if (!bot) return send(res, 404, { error: 'bot não encontrado' })
+
+                if (!action && req.method === 'GET') return send(res, 200, { bot })
+                if (!action && req.method === 'PATCH') {
+                    const result = registry.update(id, await readJson(req))
+                    return result.error ? send(res, 400, { error: result.error }) : send(res, 200, { bot: result.bot })
+                }
+                if (!action && req.method === 'DELETE') {
+                    sessions.stop(id)
+                    registry.remove(id)
+                    return send(res, 200, { ok: true })
+                }
+                if (req.method === 'POST' && action === 'start') { sessions.start(id); return send(res, 200, { bot }) }
+                if (req.method === 'POST' && action === 'stop') { sessions.stop(id); return send(res, 200, { bot }) }
+                if (req.method === 'POST' && action === 'restart') { sessions.restart(id); return send(res, 200, { bot }) }
+                if (req.method === 'POST' && action === 'messages') {
+                    const { text } = await readJson(req)
+                    const reply = await sessions.message(id, text)
+                    return send(res, 200, reply)
+                }
+            }
+
+            if (req.method === 'POST' && resource === 'sessions' && id && action === 'token') {
+                if (id !== '*' && !registry.get(id)) return send(res, 404, { error: 'bot não encontrado' })
+                return send(res, 200, { token: tokens.issue(id), ttlMs: config.tokenTtlMs })
+            }
+
+            return send(res, 404, { error: 'rota não encontrada' })
+        } catch (error) {
+            const status = error.status || 500
+            if (status === 500) console.error('[hub] erro:', error.message)
+            send(res, status, { error: error.message })
+        }
+    })
+
+    server.on('upgrade', (req, socket, head) => {
+        const reject = (code, text) => {
+            socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\n\r\n`)
+            socket.destroy()
+        }
+        try {
+            const url = new URL(req.url, 'http://hub.local')
+            const [kind, petId] = url.pathname.split('/').filter(Boolean)
+            if (!originAllowed(req.headers.origin, allowedOrigins())) return reject(403, 'Forbidden')
+
+            const scope = kind === 'events' ? '*' : petId
+            if (kind !== 'events' && kind !== 'term') return reject(404, 'Not Found')
+            if (!tokens.consume(url.searchParams.get('token'), scope)) return reject(401, 'Unauthorized')
+            if (kind === 'term' && !registry.get(petId)) return reject(404, 'Not Found')
+
+            wss.handleUpgrade(req, socket, head, ws => {
+                if (kind === 'events') return attachEvents(ws)
+                attachTerminal(ws, petId, url)
+            })
+        } catch {
+            reject(400, 'Bad Request')
+        }
+    })
+
+    function attachEvents(ws) {
+        eventClients.add(ws)
+        ws.on('close', () => eventClients.delete(ws))
+        ws.on('error', () => eventClients.delete(ws))
+    }
+
+    function attachTerminal(ws, petId, url) {
+        const size = { cols: Number(url.searchParams.get('cols')) || 100, rows: Number(url.searchParams.get('rows')) || 30 }
+        try {
+            sessions.start(petId, size)
+        } catch (error) {
+            ws.send(JSON.stringify({ type: 'error', message: error.message }))
+            return ws.close()
+        }
+        ws.send(JSON.stringify({ type: 'output', data: sessions.scrollback(petId) }))
+
+        const onOutput = e => {
+            if (e.petId === Number(petId) && ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', data: e.chunk }))
+        }
+        sessions.on('output', onOutput)
+        ws.on('message', raw => {
+            let msg
+            try { msg = JSON.parse(raw.toString()) } catch { return }
+            if (msg.type === 'input' && typeof msg.data === 'string') sessions.write(petId, msg.data)
+            else if (msg.type === 'resize') sessions.resize(petId, Number(msg.cols), Number(msg.rows))
+        })
+        const cleanup = () => sessions.off('output', onOutput)
+        ws.on('close', cleanup)
+        ws.on('error', cleanup)
+    }
+
+    return {
+        server,
+        registry,
+        sessions,
+        tokens,
+        listen: () => new Promise(resolve => server.listen(config.port, config.host, resolve)),
+        close: () => new Promise(resolve => {
+            sessions.stopAll()
+            for (const ws of wss.clients) ws.terminate()
+            server.close(() => resolve())
+        })
+    }
+}
