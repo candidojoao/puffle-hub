@@ -10,6 +10,10 @@ export const config = {
     maxMessage: Number(env.BOTS_MAX_MESSAGE || 20000),
     headlessTimeoutMs: Number(env.HEADLESS_TIMEOUT_MS || 600000),
     scrollbackBytes: 1024 * 1024,
+    // Guardas da delegação entre bots (F8)
+    maxHops: Number(env.TASK_MAX_HOPS || 4),
+    maxMessages: Number(env.TASK_MAX_MESSAGES || 12),
+    taskTimeoutMs: Number(env.TASK_TIMEOUT_MS || 600000),
     tokenTtlMs: 60_000,
     providers: ['claude-code', 'codex', 'grok']
 }

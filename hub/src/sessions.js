@@ -2,13 +2,14 @@ import { EventEmitter } from 'node:events'
 import { config } from './config.js'
 import * as claude from './adapters/claude-code.js'
 
-const adapters = { 'claude-code': claude }
+const defaultAdapters = { 'claude-code': claude }
 
 /** Uma sessão pty por bot (petId), criada sob demanda. Emite: output, status, reply. */
 export class SessionManager extends EventEmitter {
     constructor(registry) {
         super()
         this.registry = registry
+        this.adapters = { ...defaultAdapters } // instância própria: testes podem trocar por um adapter falso
         this.sessions = new Map() // petId -> { pty, scrollback }
     }
 
@@ -28,7 +29,7 @@ export class SessionManager extends EventEmitter {
         petId = Number(petId)
         const bot = this.registry.get(petId)
         if (!bot) throw new Error('bot não encontrado')
-        const adapter = adapters[bot.provider]
+        const adapter = this.adapters[bot.provider]
         if (!adapter) throw Object.assign(new Error(`provedor ${bot.provider} ainda não implementado`), { status: 501 })
         if (this.sessions.has(petId)) return this.sessions.get(petId)
 
@@ -84,18 +85,19 @@ export class SessionManager extends EventEmitter {
     }
 
     /** Mensagem do chat @: modo headless, em paralelo ao pty (decisão #2). */
-    async message(petId, text) {
+    async message(petId, text, opts = {}) {
         petId = Number(petId)
         const bot = this.registry.get(petId)
-        if (!bot) throw new Error('bot não encontrado')
-        const adapter = adapters[bot.provider]
+        if (!bot) throw Object.assign(new Error('bot não encontrado'), { status: 404 })
+        const adapter = this.adapters[bot.provider]
         if (!adapter) throw Object.assign(new Error(`provedor ${bot.provider} ainda não implementado`), { status: 501 })
         if (typeof text !== 'string' || !text.trim()) throw Object.assign(new Error('mensagem vazia'), { status: 400 })
         if (text.length > config.maxMessage) throw Object.assign(new Error('mensagem acima do limite'), { status: 413 })
+        if (bot.status === 'working') throw Object.assign(new Error('bot ocupado'), { status: 409 })
 
         this.setStatus(petId, 'working')
         try {
-            const reply = await adapter.runHeadless(bot, text)
+            const reply = await adapter.runHeadless(bot, text, opts)
             this.emit('reply', { petId, ...reply })
             this.setStatus(petId, this.has(petId) ? 'idle' : 'stopped')
             return reply

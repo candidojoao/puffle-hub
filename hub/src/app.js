@@ -7,6 +7,9 @@ import { secretMatches, originAllowed, TokenStore } from './auth.js'
 import { BotRegistry } from './registry.js'
 import { SessionManager } from './sessions.js'
 import * as claude from './adapters/claude-code.js'
+import { TaskManager } from './tasks.js'
+import { Orchestrator } from './orchestrator.js'
+import { createMcpHandler } from './mcp.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const MAX_BODY = 2 * 1024 * 1024
@@ -42,6 +45,9 @@ async function readJson(req) {
 export function createHub() {
     const registry = new BotRegistry()
     const sessions = new SessionManager(registry)
+    const tasks = new TaskManager({ maxHops: config.maxHops, maxMessages: config.maxMessages, timeoutMs: config.taskTimeoutMs })
+    const orchestrator = new Orchestrator({ registry, sessions, tasks })
+    const mcp = createMcpHandler({ registry, sessions, orchestrator })
     const tokens = new TokenStore(config.tokenTtlMs)
     const server = createServer()
     const wss = new WebSocketServer({ noServer: true })
@@ -59,6 +65,7 @@ export function createHub() {
     }
     sessions.on('status', ({ petId, status }) => broadcast({ type: 'status', petId, status }))
     sessions.on('reply', ({ petId, short, full }) => broadcast({ type: 'reply', petId, short, full }))
+    orchestrator.on('talk', talk => broadcast({ type: 'talk', ...talk }))
 
     server.on('request', async (req, res) => {
         try {
@@ -72,6 +79,23 @@ export function createHub() {
                 const body = await readFile(root + file)
                 res.writeHead(200, { 'Content-Type': type })
                 return res.end(body)
+            }
+
+            // MCP: autenticado por token PRÓPRIO de cada bot (não pelo segredo do servidor).
+            if (path === '/mcp') {
+                if (req.method !== 'POST') return send(res, 405, { error: 'use POST' })
+                const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1]
+                const caller = registry.byMcpToken(bearer)
+                if (!caller) return send(res, 401, { error: 'não autorizado' })
+                const body = await readJson(req)
+                const batch = Array.isArray(body)
+                const replies = []
+                for (const message of batch ? body : [body]) {
+                    const r = await mcp.handle(message, caller)
+                    if (r) replies.push(r)
+                }
+                if (!replies.length) { res.writeHead(202); return res.end() }
+                return send(res, 200, batch ? replies : replies[0])
             }
 
             if (!secretMatches(req.headers['x-hub-secret'], config.secret)) {
@@ -116,7 +140,7 @@ export function createHub() {
                 if (req.method === 'POST' && action === 'restart') { sessions.restart(id); return send(res, 200, { bot }) }
                 if (req.method === 'POST' && action === 'messages') {
                     const { text } = await readJson(req)
-                    const reply = await sessions.message(id, text)
+                    const reply = await orchestrator.startTask(id, text)
                     return send(res, 200, reply)
                 }
             }
@@ -193,6 +217,8 @@ export function createHub() {
         server,
         registry,
         sessions,
+        orchestrator,
+        tasks,
         tokens,
         listen: () => new Promise(resolve => server.listen(config.port, config.host, resolve)),
         close: () => new Promise(resolve => {

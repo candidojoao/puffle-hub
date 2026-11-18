@@ -5,6 +5,8 @@ import { config } from '../config.js'
 export const provider = 'claude-code'
 export const kind = 'pty'
 
+const MCP_TOOLS = ['listar_bots', 'enviar_para_bot', 'ler_saida'].map(t => `mcp__puffle-hub__${t}`)
+
 /** Cria o pty interativo do Claude Code no workdir do bot. */
 export function startPty(bot, { cols = 100, rows = 30 } = {}) {
     return pty.spawn(config.claudeBin, [], {
@@ -25,10 +27,7 @@ export function shorten(text, max = 120) {
     return cut.slice(0, Math.max(cut.lastIndexOf(' '), 40)).trim() + '…'
 }
 
-/** Modo headless (decisão #2): `claude -p <texto> --output-format json`. */
-export function runHeadless(bot, text) {
-    const args = ['-p', text, '--output-format', 'json']
-    if (bot.config?.model) args.push('--model', String(bot.config.model))
+function exec(args, bot) {
     return new Promise((resolve, reject) => {
         execFile(config.claudeBin, args, {
             cwd: bot.workdir || process.env.HOME,
@@ -36,15 +35,45 @@ export function runHeadless(bot, text) {
             maxBuffer: 20 * 1024 * 1024
         }, (error, stdout, stderr) => {
             if (error) return reject(new Error((stderr || error.message).toString().slice(0, 500)))
-            try {
-                const out = JSON.parse(stdout)
-                const full = String(out.result ?? '')
-                resolve({ short: shorten(full), full })
-            } catch {
-                resolve({ short: shorten(stdout), full: stdout.toString() })
-            }
+            resolve(stdout)
         })
     })
+}
+
+/**
+ * Modo headless (decisão #2): `claude -p <texto> --output-format json`.
+ * opts.mcpConfigPath liga o servidor MCP do Hub (F8); opts.systemPrompt dá identidade ao bot.
+ * Mantém a conversa em `bot.sessionId` (--resume).
+ */
+export async function runHeadless(bot, text, opts = {}) {
+    const build = resume => {
+        // O texto vem logo após -p; flags variádicas (--mcp-config, --allowedTools) ficam depois.
+        const args = ['-p', text, '--output-format', 'json']
+        if (bot.config?.model) args.push('--model', String(bot.config.model))
+        if (opts.systemPrompt) args.push('--append-system-prompt', opts.systemPrompt)
+        if (resume && bot.sessionId) args.push('--resume', bot.sessionId)
+        if (opts.mcpConfigPath) {
+            args.push('--strict-mcp-config', '--mcp-config', opts.mcpConfigPath, '--allowedTools', ...MCP_TOOLS)
+        }
+        return args
+    }
+
+    let stdout
+    try {
+        stdout = await exec(build(true), bot)
+    } catch (error) {
+        if (!bot.sessionId) throw error
+        bot.sessionId = null // sessão antiga inválida: recomeça uma nova
+        stdout = await exec(build(false), bot)
+    }
+    try {
+        const out = JSON.parse(stdout)
+        if (out.session_id) bot.sessionId = out.session_id
+        const full = String(out.result ?? '')
+        return { short: shorten(full), full }
+    } catch {
+        return { short: shorten(stdout), full: stdout.toString() }
+    }
 }
 
 export function healthCheck() {
