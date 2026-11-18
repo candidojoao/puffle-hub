@@ -1,5 +1,6 @@
 node_modules/
 yukon/assets/media/
 yukon-server/config.json
+yukon-server/config/config.json
 .env
 dist/
