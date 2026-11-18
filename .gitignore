@@ -1,0 +1,5 @@
+node_modules/
+yukon/assets/media/
+yukon-server/config.json
+.env
+dist/
