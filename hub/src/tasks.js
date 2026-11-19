@@ -31,13 +31,13 @@ export class TaskManager {
         if (!task?.active) return { error: 'tarefa encerrada' }
         if (this.now() > task.deadline) {
             task.active = false
-            return { error: 'tempo da tarefa esgotado' }
+            return { error: 'tempo da tarefa esgotado', limit: true }
         }
         if (from === to) return { error: 'um bot não pode enviar mensagem para si mesmo' }
         if (task.busy.has(to)) return { error: 'ciclo detectado ou bot ocupado nesta tarefa' }
         const depth = (task.depth.get(from) ?? 0) + 1
-        if (depth > this.maxHops) return { error: `limite de ${this.maxHops} saltos atingido` }
-        if (task.messages >= this.maxMessages) return { error: `limite de ${this.maxMessages} mensagens atingido` }
+        if (depth > this.maxHops) return { error: `limite de ${this.maxHops} saltos atingido`, limit: true }
+        if (task.messages >= this.maxMessages) return { error: `limite de ${this.maxMessages} mensagens atingido`, limit: true }
         task.messages += 1
         task.depth.set(to, depth)
         task.busy.add(to)

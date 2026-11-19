@@ -135,6 +135,22 @@ test('bot ocupado retorna 409 e o token de um bot não age como outro', async ()
     assert.equal(x.isError, true)
 })
 
+test('teto de mensagens da tarefa: o bot recebe o erro E o usuário recebe o evento task_limit', async () => {
+    const avisos = []
+    hub.orchestrator.on('task_limit', a => avisos.push(a))
+    const task = hub.tasks.create(11)
+    task.messages = hub.tasks.maxMessages // já no teto
+    hub.orchestrator.botTask.set(11, task)
+    await assert.rejects(
+        hub.orchestrator.delegate(hub.registry.get(11), 'Revisor', 'mais uma'),
+        /Recusado: limite de \d+ mensagens atingido/
+    )
+    hub.orchestrator.botTask.delete(11)
+    assert.equal(avisos.length, 1)
+    assert.match(avisos[0].motivo, /mensagens/)
+    assert.equal(avisos[0].raiz, 11)
+})
+
 test('ler_saida remove ANSI e segredos e respeita limites', async () => {
     assert.equal(sanitizeOutput('\x1b[31mvermelho\x1b[0m'), 'vermelho')
     const dirty = sanitizeOutput('key sk-abcdefghijklmnop1234 e Bearer abcdefghijklmnopqrstuv e token=xyz123')

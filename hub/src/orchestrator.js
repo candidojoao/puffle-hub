@@ -28,7 +28,9 @@ export class Orchestrator extends EventEmitter {
             settingsPath: writeBotSettings(bot),
             mcpConfigPath: this.mcpConfigPath(bot),
             systemPrompt: this.systemPrompt(bot),
-            env: ptyEnv(bot)
+            mcpUrl: `http://${config.host}:${config.port}/mcp`,
+            // Codex lê o token MCP de uma variável de ambiente (bearer_token_env_var); o Claude usa o arquivo 0600.
+            env: ptyEnv(bot, bot.provider === 'codex' ? { HUB_MCP_TOKEN: bot.mcpToken } : {})
         }
     }
 
@@ -98,7 +100,11 @@ export class Orchestrator extends EventEmitter {
         if (text.length > config.maxMessage) throw new Error('Mensagem acima do limite.')
 
         const gate = this.tasks.enter(task, caller.petId, target.petId)
-        if (gate.error) throw new Error(`Recusado: ${gate.error}.`)
+        if (gate.error) {
+            // Teto da tarefa atingido: além do erro ao bot, avisa o usuário (aparece no jogo).
+            if (gate.limit) this.emit('task_limit', { taskId: task.id, raiz: task.root, de: caller.petId, motivo: gate.error })
+            throw new Error(`Recusado: ${gate.error}.`)
+        }
 
         this.botTask.set(target.petId, task)
         this.emit('talk', { taskId: task.id, de: caller.petId, para: target.petId, texto: text, tipo: 'pergunta' })

@@ -1,10 +1,11 @@
 import { EventEmitter } from 'node:events'
 import { config } from './config.js'
 import * as claude from './adapters/claude-code.js'
+import * as codex from './adapters/codex.js'
 import { shorten } from './adapters/claude-code.js'
 import { TurnQueue } from './turns.js'
 
-const defaultAdapters = { 'claude-code': claude }
+const defaultAdapters = { 'claude-code': claude, codex }
 const bracketedPaste = text => `\x1b[200~${text}\x1b[201~`
 
 /**
@@ -101,6 +102,10 @@ export class SessionManager extends EventEmitter {
         }
         this.sessions.set(petId, session)
         queue.attach()
+        // Provedores sem hook de "pronto" (Codex): considera pronto após um atraso.
+        if (typeof adapter.readyDelayMs === 'function') {
+            setTimeout(() => { if (this.sessions.get(petId) === session) queue.onReady() }, adapter.readyDelayMs()).unref()
+        }
 
         session.pty.onData(chunk => {
             session.scrollback += chunk

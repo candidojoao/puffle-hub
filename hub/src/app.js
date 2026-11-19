@@ -66,6 +66,7 @@ export function createHub() {
     sessions.on('status', ({ petId, status }) => broadcast({ type: 'status', petId, status }))
     sessions.on('reply', ({ petId, short, full }) => broadcast({ type: 'reply', petId, short, full }))
     orchestrator.on('talk', talk => broadcast({ type: 'talk', ...talk }))
+    orchestrator.on('task_limit', info => broadcast({ type: 'task_limit', ...info }))
 
     server.on('request', async (req, res) => {
         try {
@@ -116,14 +117,15 @@ export function createHub() {
             const [resource, id, action] = parts
 
             if (req.method === 'GET' && resource === 'providers' && !id) {
-                const cc = await claude.healthCheck()
-                return send(res, 200, {
-                    providers: config.providers.map(p => ({
+                const list = await Promise.all(config.providers.map(async p => {
+                    const adapter = sessions.adapters[p]
+                    return {
                         provider: p,
-                        implemented: p === 'claude-code',
-                        ...(p === 'claude-code' ? cc : { ok: false, detail: 'adapter ainda não implementado' })
-                    }))
-                })
+                        implemented: !!adapter,
+                        ...(adapter?.healthCheck ? await adapter.healthCheck() : { ok: false, detail: 'adapter ainda não implementado' })
+                    }
+                }))
+                return send(res, 200, { providers: list })
             }
 
             if (resource === 'bots') {

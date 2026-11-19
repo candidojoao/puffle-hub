@@ -7,6 +7,8 @@ export const config = {
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:8080,http://127.0.0.1:8080')
         .split(',').map(s => s.trim()).filter(Boolean),
     claudeBin: env.CLAUDE_BIN || 'claude',
+    codexBin: env.CODEX_BIN || 'codex',
+    codexReadyDelayMs: Number(env.CODEX_READY_DELAY_MS || 5000),
     maxMessage: Number(env.BOTS_MAX_MESSAGE || 20000),
     headlessTimeoutMs: Number(env.HEADLESS_TIMEOUT_MS || 600000),
     scrollbackBytes: 1024 * 1024,
