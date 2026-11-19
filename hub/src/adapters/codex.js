@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import * as pty from '@lydell/node-pty'
 import { config } from '../config.js'
 import { CODEX_NOTIFY_SCRIPT } from '../launch.js'
@@ -14,7 +14,9 @@ const toml = value => JSON.stringify(value) // strings/arrays JSON são TOML vá
 /** Argumentos do TUI do Codex (D1). Sem CODEX_HOME por bot: o login fica em ~/.codex/auth.json. */
 export function ptyArgs(bot, launch = {}) {
     const args = ['-c', `notify=${toml([process.execPath, CODEX_NOTIFY_SCRIPT])}`]
-    if (bot.config?.model) args.push('-m', String(bot.config.model))
+    // modelo do bot > CODEX_MODEL do Hub > padrão do CLI (que pode ser rejeitado pela conta: ver `codex debug models`)
+    const model = bot.config?.model || config.codexModel
+    if (model) args.push('-m', String(model))
     if (launch.mcpUrl) {
         args.push(
             '-c', `mcp_servers.puffle-hub.url=${toml(launch.mcpUrl)}`,
@@ -51,17 +53,31 @@ export function authStatus() {
  * Teste profundo: logado não basta (a conta pode rejeitar o modelo, `model_not_found`). Roda uma execução mínima.
  * Só em ação explícita do usuário ("testar conexão"): gasta uma chamada de modelo.
  */
-export function modelCheck(timeoutMs = 90000) {
-    const args = ['exec', '--skip-git-repo-check', ...(config.codexModel ? ['-m', config.codexModel] : []), 'responda apenas: ok']
+export function modelCheck(timeoutMs = 90000, model = config.codexModel) {
+    const args = ['exec', '--skip-git-repo-check', ...(model ? ['-m', model] : []), 'responda apenas: ok']
     return new Promise(resolve => {
-        execFile(config.codexBin, args, { timeout: timeoutMs, cwd: process.env.HOME }, (error, stdout, stderr) => {
-            const text = `${stdout}${stderr}`
-            if (/model_not_found|does not exist|not supported/i.test(text)) {
-                return resolve({ ok: false, detail: 'logado, mas sem modelo utilizável: a conta rejeitou o modelo (defina CODEX_MODEL ou escolha outro)' })
+        let text = ''
+        let done = false
+        const child = spawn(config.codexBin, args, { cwd: process.env.HOME, stdio: ['ignore', 'pipe', 'pipe'] })
+        const finish = result => {
+            if (done) return
+            done = true
+            clearTimeout(timer)
+            try { child.kill('SIGKILL') } catch {}
+            resolve(result)
+        }
+        // O Codex imprime o erro mas NÃO encerra sozinho (fica tentando): detecta no texto e mata na hora.
+        const onData = chunk => {
+            text += chunk.toString('utf8')
+            if (/model_not_found|does not exist|is not supported/i.test(text)) {
+                finish({ ok: false, detail: 'logado, mas sem modelo utilizável: a conta rejeitou o modelo (defina CODEX_MODEL ou escolha outro)' })
             }
-            if (error) return resolve({ ok: false, detail: error.killed ? 'o teste do modelo demorou demais' : 'o teste do modelo falhou' })
-            resolve({ ok: true, detail: 'modelo respondeu' })
-        })
+        }
+        child.stdout.on('data', onData)
+        child.stderr.on('data', onData)
+        child.on('error', () => finish({ ok: false, detail: 'CLI não encontrado: instale o CLI deste provedor' }))
+        child.on('close', code => finish(code === 0 ? { ok: true, detail: 'modelo respondeu' } : { ok: false, detail: 'o teste do modelo falhou' }))
+        const timer = setTimeout(() => finish({ ok: false, detail: 'o teste do modelo demorou demais' }), timeoutMs)
     })
 }
 
