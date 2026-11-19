@@ -46,6 +46,10 @@
         "send_emote": 250,
         "send_frame": 250
     },
+    "hub": {
+        "url": "http://127.0.0.1:7070",
+        "secret": ""
+    },
     "game": {
         "preferredSpawn": 0,
         "iglooIdOffset": 2000

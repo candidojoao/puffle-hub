@@ -3,6 +3,7 @@ import Pets from '@database/models/Pets'
 
 import { clamp } from '@utils/math'
 import { isLength, isString } from '@utils/validation'
+import { AdoptError, HubClient, adoptWithBot } from '@utils/petBots' // puffle-hub
 
 import { pets } from '@data/data'
 
@@ -25,7 +26,22 @@ export default class PetCollection extends Collection {
         this.petUpdate = setTimeout(() => this.updatePets(), 1)
     }
 
-    async add(typeId, name) {
+    // puffle-hub: transação Sequelize usada por adoptWithBot (Pets + pet_bots + bot no Hub, tudo ou nada)
+    botStore() {
+        return {
+            begin: async () => {
+                const t = await this.db.sequelize.transaction()
+                return {
+                    createPet: data => this.model.create(data, { transaction: t }),
+                    createBot: (petId, bot) => this.db.petBots.create({ petId, ...bot }, { transaction: t }),
+                    commit: () => t.commit(),
+                    rollback: () => t.rollback()
+                }
+            }
+        }
+    }
+
+    async add(typeId, name, bot) {
         if (this.count >= maxPets || !(typeId in pets)) {
             return
         }
@@ -35,23 +51,29 @@ export default class PetCollection extends Collection {
             return
         }
 
-        const pet = pets[typeId]
-
-        if (this.user.coins < pet.cost) {
-            this.user.send('error', { error: 'You need more coins.' })
-            return
-        }
-
+        // puffle-hub: adoção gratuita (uso local): sem custo em moedas e sem restrição de membro.
+        // Todo puffle nasce com um bot: criação no banco + registro no Hub são uma operação só.
         try {
-            const model = await this.model.create({ userId: this.user.id, typeId: typeId, name: name })
+            const model = await adoptWithBot({
+                store: this.botStore(),
+                hub: new HubClient(this.user.config.hub),
+                userId: this.user.id,
+                typeId: typeId,
+                name: name,
+                bot: bot
+            })
 
             this.addModel(model)
 
-            this.user.updateCoins(-pet.cost)
             this.user.send('adopt_pet', { id: model.id, coins: this.user.coins })
             this.user.addSystemMail(adoptPostcard, name)
 
         } catch (error) {
+            if (error instanceof AdoptError) {
+                this.user.send('error', { error: error.message })
+                return
+            }
+
             this.handler.error(error)
         }
     }

@@ -29,7 +29,8 @@ export default class Pet extends GamePlugin {
     adoptPet(args, user) {
         if (!hasProps(args, 'typeId', 'name')) return
 
-        user.pets.add(args.typeId, args.name)
+        // puffle-hub: a adoção exige um bot (provedor/papel/workdir); sem ele o servidor recusa
+        user.pets.add(args.typeId, args.name, args.bot)
     }
 
     async getPets(args, user) {
