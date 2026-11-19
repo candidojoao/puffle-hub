@@ -18,7 +18,8 @@ export default class BaseScene extends Phaser.Scene {
     }
 
     getFormatString(id, ...args) {
-        return Phaser.Utils.String.Format(this.crumbs.strings[id.toLowerCase()], args)
+        // puffle-hub: texto ausente (strings não convertidas) usa o próprio id em vez de quebrar
+        return Phaser.Utils.String.Format(this.crumbs.strings[id.toLowerCase()] || id, args)
     }
 
     setMusic() {

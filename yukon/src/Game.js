@@ -25,6 +25,9 @@ export default class Game extends Phaser.Game {
         this.canvas.addEventListener('click', () => document.activeElement.blur())
 
         this.crumbs = config.crumbs
+
+        // puffle-hub: referência global só para depuração/testes automatizados (não usada pelo jogo)
+        window.__game = this
         this.network = new Network(this)
 
         // howler.js based sound manager

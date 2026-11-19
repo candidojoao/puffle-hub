@@ -60,6 +60,12 @@ export class HubClient {
         return res
     }
 
+    /** GET/POST/... com resposta JSON (usado pelo plugin Bots: providers, login, token de terminal). */
+    async json(method, path, body) {
+        const res = await this.request(method, path, body)
+        try { return await res.json() } catch { return {} }
+    }
+
     registerBot(payload) {
         return this.request('POST', '/bots', payload)
     }

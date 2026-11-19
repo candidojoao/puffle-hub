@@ -9,6 +9,7 @@ import PromptIcon from "./icon/PromptIcon";
 /* START-USER-IMPORTS */
 
 import TextInput from '@engine/interface/text/TextInput'
+import openAdoptBotModal from '@engine/hubui/AdoptBotModal' // puffle-hub
 
 /* END-USER-IMPORTS */
 
@@ -146,7 +147,11 @@ export default class InputPrompt extends BaseContainer {
             url: `/assets/media/pet/icons/${name}.png`
         }
 
-        const callback = (text) => this.send('adopt_pet', { typeId: id, name: text })
+        // puffle-hub: a adoção exige um bot. Depois do nome abre o modal "qual bot?"; só ele envia adopt_pet.
+        const callback = (text) => {
+            this.close()
+            openAdoptBotModal(this.scene.game, { typeId: id, name: text, network: this.network })
+        }
 
         this.show(this.getFormatString('name_pet'), 'Continue', loadConfig, callback)
     }

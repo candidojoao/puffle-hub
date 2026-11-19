@@ -1,0 +1,84 @@
+// puffle-hub: arquivo novo. Ponte entre o cliente do jogo e o Hub (F1/F3): o cliente nunca fala com o Hub
+// usando o segredo; o servidor chama o Hub e devolve só o necessário (status, tokens de uso único).
+import GamePlugin from '@plugin/GamePlugin'
+
+import { HubClient, AdoptError, botProviders } from '@utils/petBots'
+import { hasProps, isNumber } from '@utils/validation'
+
+
+export default class Bots extends GamePlugin {
+
+    constructor(handler) {
+        super(handler)
+
+        this.events = {
+            'get_providers': this.getProviders,
+            'provider_login': this.providerLogin,
+            'provider_test': this.providerTest,
+            'bot_terminal': this.botTerminal
+        }
+    }
+
+    get hub() {
+        return new HubClient(this.config.hub)
+    }
+
+    // URL do WebSocket do Hub vista pelo navegador (mesma máquina). Configurável em hub.publicUrl.
+    get wsBase() {
+        const url = this.config.hub?.publicUrl || this.config.hub?.url || ''
+
+        return url.replace(/^http/, 'ws')
+    }
+
+    async safe(user, action, fn) {
+        try {
+            await fn()
+        } catch (error) {
+            const message = error instanceof AdoptError ? error.message : 'Falha ao falar com o Hub.'
+
+            if (!(error instanceof AdoptError)) this.handler.error(error)
+
+            user.send(action, { error: message })
+        }
+    }
+
+    getProviders(args, user) {
+        return this.safe(user, 'providers', async () => {
+            const { providers } = await this.hub.json('GET', '/providers')
+
+            user.send('providers', { providers })
+        })
+    }
+
+    providerLogin(args, user) {
+        if (!hasProps(args, 'provider') || !botProviders.includes(args.provider)) return
+
+        return this.safe(user, 'provider_login', async () => {
+            const { token } = await this.hub.json('POST', `/connections/${args.provider}/login`, {})
+
+            user.send('provider_login', { provider: args.provider, token, url: `${this.wsBase}/login/${args.provider}` })
+        })
+    }
+
+    providerTest(args, user) {
+        if (!hasProps(args, 'provider') || !botProviders.includes(args.provider)) return
+
+        return this.safe(user, 'provider_status', async () => {
+            const status = await this.hub.json('POST', `/connections/${args.provider}/test`, {})
+
+            user.send('provider_status', status)
+        })
+    }
+
+    // F3: token de uso único para a aba </> abrir o terminal do bot. Só o dono do puffle recebe.
+    botTerminal(args, user) {
+        if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        return this.safe(user, 'bot_terminal', async () => {
+            const { token } = await this.hub.json('POST', `/sessions/${args.petId}/token`, {})
+
+            user.send('bot_terminal', { petId: args.petId, token, url: `${this.wsBase}/term/${args.petId}` })
+        })
+    }
+
+}

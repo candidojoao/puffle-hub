@@ -29,6 +29,18 @@ export default class ClothingLoader extends BaseLoader {
             return
         }
 
+        // puffle-hub: a mídia local é parcial (specs/00-assets.md). Item sem sprite não pode travar o carregamento:
+        // sem este tratamento o callback nunca dispara e o jogo fica preso na tela de carregamento.
+        const onError = file => {
+            if (file.key !== key) return
+
+            this.off('loaderror', onError)
+            console.warn(`[puffle-hub] sem sprite local para o item ${itemId}; item ignorado`)
+            callback()
+        }
+
+        this.on('loaderror', onError)
+
         this.multiatlas(key, `${itemId}.json`)
     }
 
