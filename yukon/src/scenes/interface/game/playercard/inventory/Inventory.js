@@ -255,7 +255,8 @@ export default class Inventory extends BaseContainer {
             inventory = (this.filter == 'other') ? inventory.flag.concat(inventory.photo, inventory.award) : inventory[this.filter]
         }
 
-        return Object.values(inventory).flat()
+        // puffle-hub (R-A2): roupa sem sprite local não aparece (a mídia convertida é parcial); `art` vem do crumbs
+        return Object.values(inventory).flat().filter(id => this.crumbs.items[id]?.art !== false)
     }
 
     get maxPage() {
