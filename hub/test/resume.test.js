@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { BotRegistry } from '../src/registry.js'
 import { SessionManager } from '../src/sessions.js'
 import { ptyArgs } from '../src/adapters/claude-code.js'
+import { ptyArgs as codexArgs } from '../src/adapters/codex.js'
 
 function setup() {
     const registry = new BotRegistry()
@@ -26,10 +27,25 @@ test('o id da conversa do Claude vem dos hooks (SessionStart, UserPromptSubmit, 
     assert.equal(registry.get(1).sessionId, 'sess-2')
 })
 
-test('o Codex não usa session_id (o id nunca é guardado em bots de outro provedor)', () => {
+test('Codex: o id (thread-id do notify) é guardado só por codex-notify; eventos do Claude não valem', () => {
     const { registry, sessions } = setup()
-    sessions.hook(2, { event: 'SessionStart', session_id: 'x' })
+    sessions.hook(2, { event: 'SessionStart', session_id: 'x' }) // evento do Claude em bot Codex: ignorado
     assert.equal(registry.get(2).sessionId, null)
+    sessions.hook(2, { event: 'codex-notify', session_id: 'thread-7', last_assistant_message: 'ok' })
+    assert.equal(registry.get(2).sessionId, 'thread-7')
+    sessions.hook(1, { event: 'codex-notify', session_id: 'nao-vale' }) // notify em bot Claude: ignorado
+    assert.equal(registry.get(1).sessionId, null)
+})
+
+test('Codex com id guardado abre com `resume <id>` mantendo as opções; sem id, igual a antes', () => {
+    const bot = setup().registry.get(2)
+    const fresh = codexArgs(bot, { mcpUrl: 'http://x/mcp' })
+    assert.ok(!fresh.includes('resume'))
+    bot.sessionId = 'thread-7'
+    const resumed = codexArgs(bot, { mcpUrl: 'http://x/mcp' })
+    assert.equal(resumed[0], 'resume')
+    assert.equal(resumed.at(-1), 'thread-7')
+    assert.ok(resumed.includes('-c') && resumed.some(a => a.startsWith('notify=')))
 })
 
 test('com id guardado o Claude é aberto com --resume; sem id, não', () => {

@@ -23,6 +23,9 @@ export function ptyArgs(bot, launch = {}) {
             '-c', `mcp_servers.puffle-hub.bearer_token_env_var=${toml('HUB_MCP_TOKEN')}`
         )
     }
+    // Retoma a conversa anterior deste bot: `codex resume [OPÇÕES] <id>` (as opções -c/-m valem também para o resume)
+    if (bot.sessionId) return ['resume', ...args, bot.sessionId]
+
     return args
 }
 

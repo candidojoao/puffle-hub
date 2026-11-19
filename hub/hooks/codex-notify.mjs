@@ -13,6 +13,7 @@ try {
             body: JSON.stringify({
                 event: 'codex-notify',
                 turn_id: input['turn-id'] ?? input.turn_id ?? null,
+                session_id: input['thread-id'] ?? input.thread_id ?? input['session-id'] ?? null, // id da conversa (codex resume)
                 last_assistant_message: input['last-assistant-message'] ?? input.last_assistant_message ?? ''
             }),
             signal: AbortSignal.timeout(3000)

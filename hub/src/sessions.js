@@ -77,9 +77,12 @@ export class SessionManager extends EventEmitter {
     hook(petId, payload) {
         petId = Number(petId)
         // Conversa do Claude Code: guarda o id para retomar (--resume) se a sessão for encerrada (ociosa, Parar, teto).
-        if (payload?.session_id && ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(payload.event)) {
+        if (payload?.session_id) {
             const bot = this.registry.get(petId)
-            if (bot && bot.provider === 'claude-code') bot.sessionId = payload.session_id
+            const claudeEvent = ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(payload.event)
+            if (bot && ((bot.provider === 'claude-code' && claudeEvent) || (bot.provider === 'codex' && payload.event === 'codex-notify'))) {
+                bot.sessionId = payload.session_id
+            }
         }
         this.emit('hook', { petId, ...payload })
         const q = this.queues.get(petId)
@@ -157,7 +160,7 @@ export class SessionManager extends EventEmitter {
         this.makeRoom(petId)
 
         const queue = this.queueFor(petId, adapter)
-        const resumed = bot.provider === 'claude-code' && !!bot.sessionId
+        const resumed = !!bot.sessionId // retomando uma conversa (Claude --resume / Codex resume)
         const session = { pty: null, scrollback: '', lastActive: Date.now() }
         try {
             session.pty = adapter.startPty(bot, size, this.launchOptions(bot))
