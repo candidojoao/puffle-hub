@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css'
 
 import { el, overlay } from './ui'
 import openBotSettings from './BotSettingsModal'
+import openBotLog from './BotLogModal'
 
 
 /**
@@ -21,7 +22,9 @@ export default function openTerminal(game, { title, url, token, onClose, petId, 
     const actions = []
     if (petId && network) {
         const act = action => () => network.send('bot_action', { petId, action })
+        const petName = title.replace(/\s*<\/>\s*$/, '')
         actions.push(
+            el('button', { class: 'ph-btn small', onclick: () => openBotLog(game, { petId, name: petName, network }) }, 'Conversas'),
             el('button', { class: 'ph-btn small', onclick: () => openBotSettings(game, { petId, name: title.replace(/\s*<\/>\s*$/, ''), network }) }, 'Configurar'),
             el('button', { class: 'ph-btn small', onclick: act('restart') }, 'Reiniciar'),
             el('button', { class: 'ph-btn small', onclick: act('stop') }, 'Parar'))

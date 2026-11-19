@@ -120,6 +120,13 @@ export default class Bots extends GamePlugin {
         }
 
         const [, name, text] = match
+
+        if (name.toLowerCase() === 'todos') {
+            if (text.length > max) return user.send('bot_message', { error: `Mensagem acima do limite (${max} caracteres).` })
+
+            return Promise.all(user.pets.values.map(p => this.sendToBot(user, p, text)))
+        }
+
         const pet = user.pets.values.find(p => p.name.toLowerCase() === name.toLowerCase())
 
         if (!pet) {
@@ -130,7 +137,11 @@ export default class Bots extends GamePlugin {
             return user.send('bot_message', { petId: pet.id, error: `Mensagem acima do limite (${max} caracteres).` })
         }
 
-        // o Hub segura a resposta até o bot terminar o turno (pode demorar): sem o timeout curto padrão
+        return this.sendToBot(user, pet, text)
+    }
+
+    // o Hub segura a resposta até o bot terminar o turno (pode demorar): sem o timeout curto padrão
+    sendToBot(user, pet, text) {
         return this.safe(user, 'bot_message', async () => {
             await this.ensureBot(user, pet.id)
 
