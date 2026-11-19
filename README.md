@@ -45,3 +45,4 @@ Uso diário: `./dev.sh start` (Hub, servidor e cliente) e abrir http://localhost
 A mídia do jogo não está no repositório (ver `specs/00-assets.md`); sem ela partes da interface aparecem sem arte. Specs em `specs/` (processo SDD).
 
 Teste de fumaça ao vivo (com tudo no ar): `cd yukon-server && node test/smoke-live.mjs`. Faz login, adota um puffle descartável com bot, confere Hub, eventos, token do terminal, renomear/trocar papel e aposentar. Hub: `cd hub && npm test`. Servidor: `cd yukon-server && node --test "test/**/*.test.mjs"`.
+Compilação do cliente sem subir nada: `cd yukon && npx webpack --mode development --output-path /tmp/yk-build` (verificado em 2026-11-19: compila sem erros). Teste de fumaça com Hub+servidor temporários: `yukon-server/test/run-smoke.sh`.
