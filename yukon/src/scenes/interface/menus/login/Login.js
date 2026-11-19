@@ -165,19 +165,32 @@ export default class Login extends BaseScene {
 
         this.network.lastLoginScene = 'Login'
 
+        this.labels = [] // puffle-hub
+
         // puffle-hub: a arte aproximada do login (specs/00-assets.md) tem um painel "note" 708x584 em cima do formulário
         // e rótulos que encostam nos campos. Esconde o painel e alinha os rótulos à direita, antes do campo.
         for (const child of this.children.list) {
             if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'note') child.visible = false
             if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'small-button' && child.y === 604) child.setScale(1.5, 1)
-            if (child.text === "Don't have a penguin?") child.y = 660 // fora do botão "Create a free account now"
-            if (child.text === 'Penguin Name:' || child.text === 'Password:') {
-                child.setOrigin(1, 0.5)
-                child.x = 600
-            }
+            // o hook de tradução já trocou os textos na criação: casa PT e EN
+            if (child.text === "Don't have a penguin?" || child.text === 'Ainda não tem um pinguim?') child.y = 660 // fora do botão "Create a free account now"
+            if (['Penguin Name:', 'Password:', 'Nome do pinguim:', 'Senha:'].includes(child.text)) this.labels.push(child)
         }
 
         translateTexts(this)
+
+        // puffle-hub: rótulos alinhados pela direita (origin 1), com margem até a borda esquerda do campo (625); fonte reserva explícita
+        // e o tamanho encolhe até caber na faixa livre à esquerda (PT "Nome do pinguim:" é mais largo que EN).
+        for (const label of this.labels) {
+            label.setFontFamily("'Arial Narrow', Arial, 'Liberation Sans', Helvetica, sans-serif")
+            label.setOrigin(1, 0.5)
+            label.x = 585
+
+            let size = 30
+            label.setFontSize(size)
+
+            while (label.width > 300 && size > 16) label.setFontSize(--size)
+        }
 
         // Todo: change to depth component
         this.waitPrompt.depth = 1

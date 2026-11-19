@@ -67,7 +67,18 @@ const PT = {
     'Remember my password': 'Lembrar minha senha'
 }
 
+/** puffle-hub: `localStorage['ph-lang'] = 'en'` desliga a tradução (para conferir os layouts em inglês). */
+function translationOff() {
+    try {
+        return window.localStorage.getItem('ph-lang') === 'en'
+    } catch {
+        return false
+    }
+}
+
 export default function translateTexts(root) {
+    if (translationOff()) return
+
     const list = root.children ? (root.children.list || root.list) : root.list
 
     for (const child of list || []) {
@@ -80,7 +91,7 @@ export default function translateTexts(root) {
 export function installTextTranslation() {
     const proto = Phaser.GameObjects.Text.prototype
 
-    if (proto.__phPtbr) return
+    if (proto.__phPtbr || translationOff()) return
 
     const original = proto.setText
 
