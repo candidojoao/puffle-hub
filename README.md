@@ -1,14 +1,42 @@
 # puffle-hub
 
-Monorepo que reúne o cliente e o servidor do Yukon com um serviço próprio que liga os puffles aos bots.
+Um **escritório de IA gamificado**: o iglu do Club Penguin vira o escritório, cada **puffle é um agente de IA** (Claude Code, Codex ou Grok) e o **pinguim é você**. Em vez de terminais e abas soltas, você adota puffles, dá um papel a cada um, conversa pelo chat do jogo e acompanha o trabalho real de cada agente num terminal dentro do jogo. Uso pessoal, local, de um usuário só.
+
+Construído sobre o [Yukon](https://github.com/wizguin/yukon) (cliente HTML5, Phaser) e o [yukon-server](https://github.com/wizguin/yukon-server), com um serviço próprio, o **Hub**, que hospeda os agentes.
+
+## O que já funciona
+
+| | |
+|---|---|
+| **Adotar um bot** | Ao adotar um puffle abre o modal "Qual bot este puffle será?": provedor, papel e pasta de trabalho. Sem bot não há adoção. |
+| **Conexões** | No card do seu pinguim, botão "Conexões": status de cada provedor, login pelo próprio CLI num terminal dentro do jogo, teste de conexão e chave do Grok. |
+| **Aba `</>`** | Clique na aba no topo da ficha do puffle e veja o CLI real do agente, onde você também pode digitar. Reiniciar, Parar, Configurar (nome, provedor, papel, pasta), Conversas e Aposentar. |
+| **Chat `@nome`** | `@Revisor revise a função` no chat do jogo: acentos, texto longo e `@todos`. A resposta aparece num balão sobre o puffle. |
+| **Bots entre si** | Um puffle pode delegar a outro (ex.: Maestro pergunta ao Revisor), com balões puffle→puffle e "conversando com X". Funciona entre provedores diferentes. |
+| **Sessões** | Um CLI interativo por bot, aberto sob demanda. Sessões ociosas são encerradas e a conversa é **retomada** (Claude `--resume`, Codex `resume`); Reiniciar recomeça do zero. |
+
+## Como funciona
+
+```
+Navegador (Yukon) ──Socket.IO──► yukon-server ──HTTP (segredo)──► Hub (127.0.0.1)
+        │                          │  MariaDB (puffles, pet_bots)      ├─ um pty por bot (claude / codex)
+        └────── WebSocket (token de uso único) ───────────────────────►├─ REPL do Grok (API da xAI)
+                  terminal do bot, login, eventos                      └─ MCP entre bots, fila por bot
+```
+
+- Tudo que chega a um bot é **injetado no terminal** dele; a resposta é capturada por **hook do CLI** (`Stop` no Claude, `notify` no Codex), nunca lendo a tela.
+- O Hub só escuta em `127.0.0.1`. O segredo do Hub nunca vai ao navegador nem ao ambiente dos bots; o cliente usa tokens de uso único emitidos pelo servidor do jogo.
+- Decisões e especificações: pasta [`specs/`](specs/) (processo SDD; `specs/README.md` tem a tabela de estado).
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 |---|---|
-| `yukon/` | Cliente do jogo ([wizguin/yukon](https://github.com/wizguin/yukon)), trazido via `git subtree` a partir da branch `main`. Licença MIT original em `yukon/LICENSE`. |
-| `yukon-server/` | Servidor do jogo ([wizguin/yukon-server](https://github.com/wizguin/yukon-server)), trazido via `git subtree` a partir da branch `master`. Licença MIT original em `yukon-server/LICENSE`. |
-| `hub/` | Serviço Node que liga os puffles aos bots. Ainda vazio. |
+| `yukon/` | Cliente do jogo ([wizguin/yukon](https://github.com/wizguin/yukon)), via `git subtree` (branch `main`). Mudanças nossas marcadas com `puffle-hub`; UI nova em `src/engine/hubui/`. Licença MIT original em `yukon/LICENSE`. |
+| `yukon-server/` | Servidor do jogo ([wizguin/yukon-server](https://github.com/wizguin/yukon-server)), via `git subtree` (branch `master`). Plugin `Bots.js`, tabela `pet_bots`, testes em `test/`. Licença MIT original em `yukon-server/LICENSE`. |
+| `hub/` | Serviço Node 22 (ESM): fila e sessões dos bots, hooks, MCP, login dos provedores. `npm test` (74 testes). |
+| `specs/` | Especificações, decisões e estado de cada módulo. |
+| `dev.sh` | Sobe/derruba Hub, servidor e cliente. |
 
 ## Assets de mídia
 
