@@ -349,6 +349,13 @@ export default class Pet extends RoomScene {
 
         this.petCatalog.depth = 1000
         this.adoptCatalog.depth = 1000
+
+        // puffle-hub: os quadros convertidos "adopt_catalog" e "pets_catalog" têm 2x2 px (invisíveis e sem clique), então o
+        // catálogo de adoção não abria pelo cenário. Zona clicável sobre o puffle verde com "+" do próprio cenário.
+        const adoptZone = this.add.zone(1429, 878, 120, 110)
+        adoptZone.setInteractive({ useHandCursor: true })
+        adoptZone.on('pointerup', () => this.onAdoptCatalogClick())
+        adoptZone.depth = 1001
     }
 
     onPetCatalogClick() {
