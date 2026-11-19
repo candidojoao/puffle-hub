@@ -15,7 +15,9 @@ alive() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
 start_one() {
     local name="$1"
     if alive "$name"; then echo "  $name já está rodando (pid $(cat "$RUN/$name.pid"))"; return; fi
-    ( cd "${DIR[$name]}" && nohup setsid npm run dev > "$RUN/$name.log" 2>&1 & echo $! > "$RUN/$name.pid" )
+    # exec setsid: o PID guardado é o do próprio npm (líder do novo grupo), então o stop derruba tudo; a saída vai para o log
+    ( cd "${DIR[$name]}" && exec setsid npm run dev > "$RUN/$name.log" 2>&1 ) &
+    echo $! > "$RUN/$name.pid"
     echo "  $name iniciado (log: .dev/$name.log)"
 }
 
