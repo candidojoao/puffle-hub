@@ -284,21 +284,28 @@ export default class PetCard extends BaseWidget {
 
     // puffle-hub: aba </> ----------------------------------------------------------------------------
     createBotTab(scene) {
-        const tab = scene.add.container(234, -126 + 64)
+        // aba </> no topo da ficha, à direita da alça listrada (referência: refpuffle.png). Desenhada com Graphics: não
+        // depende de arte convertida.
+        const tab = scene.add.container(178, -318)
         tab.visible = false
         this.add(tab)
 
-        const handle = scene.add.image(8, 2, 'main', 'tab')
-        handle.angle = -90
-        tab.add(handle)
+        const rect = { x: -70, y: -4, w: 140, h: 44 }
+        const radius = { tl: 16, tr: 16, bl: 0, br: 0 }
+        const shape = scene.add.graphics()
+        shape.fillStyle(0x0b78c8, 1)
+        shape.fillRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
+        shape.lineStyle(5, 0xffffff, 1)
+        shape.strokeRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
+        tab.add(shape)
 
-        const label = scene.add.text(0, 0, '</>', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: '#ffd23f' })
+        const label = scene.add.text(0, 18, '</>', { fontFamily: 'Arial', fontSize: '28px', fontStyle: 'bold', color: '#ffd23f' })
         label.setOrigin(0.5)
-        label.angle = -90
         tab.add(label)
 
-        handle.setInteractive({ useHandCursor: true })
-        handle.on('pointerup', () => this.openBotTerminal())
+        tab.setInteractive(new Phaser.Geom.Rectangle(rect.x, rect.y, rect.w, rect.h), Phaser.Geom.Rectangle.Contains)
+        tab.input.cursor = 'pointer'
+        tab.on('pointerup', () => this.openBotTerminal())
 
         return tab
     }
