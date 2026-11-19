@@ -20,6 +20,7 @@ export default class Bots extends GamePlugin {
             'bot_action': this.botAction,
             'bot_get': this.botGet,
             'bot_update': this.botUpdate,
+            'bot_retire': this.botRetire,
             'join_server': this.syncBots,
             'provider_key': this.providerKey,
             'bot_terminal': this.botTerminal
@@ -224,6 +225,16 @@ export default class Bots extends GamePlugin {
 
             user.send('bot_update', { petId: args.petId, ok: true, name: pet.name, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
         })
+    }
+
+    // F6: aposentar o puffle (some do iglu; o bot e a sessão são removidos do Hub e pet_bots cai em cascata)
+    botRetire(args, user) {
+        if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        const pet = user.pets.get(args.petId)
+
+        user.pets.remove(args.petId)
+        user.send('bot_retire', { petId: args.petId, name: pet.name })
     }
 
     // F6: iniciar/parar/reiniciar a sessão do bot (só o dono do puffle)

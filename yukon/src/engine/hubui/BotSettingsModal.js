@@ -12,6 +12,19 @@ export default function openBotSettings(game, { petId, name, network }) {
     const workdir = el('input', { maxlength: '500', placeholder: '/home/usuario/meu-projeto' })
     const msg = el('div', { class: 'ph-msg' }, 'Carregando…')
 
+    // Aposentar: irreversível (apaga o puffle e o bot), então exige um segundo clique em até 5 s
+    let armed = null
+    const retireBtn = el('button', { class: 'ph-btn', style: 'margin-right:auto;border-color:#ff9a8f', onclick: () => {
+        if (!armed) {
+            retireBtn.textContent = 'Confirmar: apagar puffle'
+            armed = setTimeout(() => { armed = null; retireBtn.textContent = 'Aposentar' }, 5000)
+            return
+        }
+        clearTimeout(armed)
+        msg.textContent = 'Aposentando…'
+        network.send('bot_retire', { petId }) // o plugin do cliente fecha os painéis ao receber a confirmação
+    } }, 'Aposentar')
+
     const card = el('div', { class: 'ph-card' },
         el('h2', {}, `Bot de ${name}`),
         el('p', { class: 'ph-sub' }, 'Ao salvar, a sessão atual é encerrada e a próxima mensagem abre uma nova com esta configuração.'),
@@ -21,6 +34,7 @@ export default function openBotSettings(game, { petId, name, network }) {
         el('label', {}, 'Diretório de trabalho'), workdir,
         msg,
         el('div', { class: 'ph-row' },
+            retireBtn,
             el('button', { class: 'ph-btn', onclick: () => close() }, 'Cancelar'),
             el('button', { class: 'ph-btn pri', onclick: () => save() }, 'Salvar')))
 

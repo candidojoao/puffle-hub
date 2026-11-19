@@ -3,6 +3,7 @@ import Plugin from '../Plugin'
 
 import showPetBalloon from '@engine/hubui/PetBalloon'
 import connectHubEvents from '@engine/hubui/HubEvents'
+import { captureKeyboard } from '@engine/hubui/ui'
 
 
 export default class Bots extends Plugin {
@@ -12,6 +13,7 @@ export default class Bots extends Plugin {
 
         this.events = {
             'bot_message': this.botMessage,
+            'bot_retire': this.botRetire,
             'hub_events': this.hubEvents,
             'load_player': this.requestEvents
         }
@@ -37,6 +39,28 @@ export default class Bots extends Plugin {
         if (this.network.hubEventsWs) return
 
         this.network.hubEventsWs = connectHubEvents(this, args)
+    }
+
+    // F6: puffle aposentado: sai da sala e da lista do jogador; painéis HTML abertos (terminal, configuração) são fechados
+    botRetire(args) {
+        for (const overlay of document.querySelectorAll('.ph-overlay')) overlay.remove()
+        captureKeyboard(this.game, false)
+
+        const room = this.world.room
+        const pet = room && room.pets ? room.pets[args.petId] : null
+
+        if (pet) {
+            if (pet.phBalloon) pet.phBalloon.destroy()
+            if (pet.phStatus) pet.phStatus.destroy()
+            if (pet.petCard && pet.petCard.pet === pet) pet.petCard.close()
+
+            pet.destroy()
+            delete room.pets[args.petId]
+        }
+
+        const client = this.world.client
+        if (client && client.pets) client.pets = client.pets.filter(id => id !== args.petId)
+        if (this.network.botLog) delete this.network.botLog[args.petId]
     }
 
     botMessage(args) {
