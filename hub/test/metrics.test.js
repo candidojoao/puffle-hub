@@ -58,23 +58,25 @@ test('lê só o final do arquivo (transcript grande) e tolera arquivo ausente', 
 })
 
 test('métricas do bot: turnos, duração do último turno e contexto vindo do hook Stop', async () => {
-    const empty = await (await fetch(`${base()}/bots/81/metrics`, { headers: auth })).json()
-    assert.equal(empty.turns, 0)
+    const get = async () => (await fetch(`${base()}/bots/81/metrics`, { headers: auth })).json()
+    const empty = await get()
+    assert.equal(empty.turns, 0, `métricas iniciais: ${JSON.stringify(empty)}`)
     assert.equal(empty.contextPct, null)
     assert.equal(empty.running, false)
 
-    const reply = await (await fetch(`${base()}/bots/81/messages`, { method: 'POST', headers: auth, body: JSON.stringify({ text: 'oi' }) })).json()
-    assert.equal(reply.full, 'eco: [chat] oi')
-    const m1 = await (await fetch(`${base()}/bots/81/metrics`, { headers: auth })).json()
-    assert.equal(m1.turns, 1)
-    assert.ok(m1.lastMs >= 0 && m1.lastAt > 0)
-    assert.equal(m1.running, true)
+    const res = await fetch(`${base()}/bots/81/messages`, { method: 'POST', headers: auth, body: JSON.stringify({ text: 'oi' }) })
+    const reply = await res.json()
+    assert.equal(reply.full, 'eco: [chat] oi', `resposta do bot (HTTP ${res.status}): ${JSON.stringify(reply)}`)
+    const m1 = await get()
+    assert.equal(m1.turns, 1, `métricas depois de 1 turno: ${JSON.stringify(m1)}`)
+    assert.ok(m1.lastMs >= 0 && m1.lastAt > 0, `duração/horário do último turno: ${JSON.stringify(m1)}`)
+    assert.equal(m1.running, true, `sessão deveria estar viva: ${JSON.stringify(m1)}`)
 
     // o hook Stop do Claude traz context_tokens: 50.000 de 200.000 = 25%
     hub.sessions.hook(81, { event: 'Stop', prompt_id: 'inexistente', context_tokens: 50_000, last_assistant_message: 'x' })
-    const m2 = await (await fetch(`${base()}/bots/81/metrics`, { headers: auth })).json()
-    assert.equal(m2.contextTokens, 50_000)
-    assert.equal(m2.contextPct, 25)
+    const m2 = await get()
+    assert.equal(m2.contextTokens, 50_000, `métricas depois do hook: ${JSON.stringify(m2)}`)
+    assert.equal(m2.contextPct, 25, `métricas depois do hook: ${JSON.stringify(m2)}`)
     assert.equal(m2.contextWindow, 200_000)
 })
 
