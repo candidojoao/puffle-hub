@@ -16,8 +16,11 @@ start_one() {
     local name="$1"
     if alive "$name"; then echo "  $name já está rodando (pid $(cat "$RUN/$name.pid"))"; return; fi
     # exec setsid: o PID guardado é o do próprio npm (líder do novo grupo), então o stop derruba tudo; a saída vai para o log
-    ( cd "${DIR[$name]}" && exec setsid npm run dev > "$RUN/$name.log" 2>&1 ) &
-    echo $! > "$RUN/$name.pid"
+    # setsid -f separa o processo NA HORA (sem janela entre fork e setsid): quando o start vem de um atalho do Windows
+    # (wsl.exe), a sessão acaba logo depois e mataria quem ainda não tivesse se separado. O próprio processo grava o seu
+    # PID (= líder do grupo, então o stop derruba tudo). `tail -f /dev/null |` mantém o stdin aberto: babel-watch e
+    # webpack serve encerram quando o stdin fecha.
+    setsid -f sh -c 'cd "$1" && echo $$ > "$2" && exec sh -c "tail -f /dev/null | npm run dev" > "$3" 2>&1' _ "${DIR[$name]}" "$RUN/$name.pid" "$RUN/$name.log"
     echo "  $name iniciado (log: .dev/$name.log)"
 }
 

@@ -70,6 +70,8 @@ Pré-requisitos (uma vez):
 
 Uso diário: `./dev.sh start` (Hub, servidor e cliente) e abrir http://localhost:8080. `./dev.sh status|logs|stop`.
 
+**No Windows (sem abrir o Ubuntu):** duplo clique em `iniciar.cmd` (sobe tudo no WSL, espera o jogo ficar pronto e abre http://localhost:8080 no navegador) e `parar.cmd` para derrubar. Os `.cmd` assumem a distro `Ubuntu-24.04` e a pasta `~/HUGE PROJECT/puffle-hub`; ajuste se mudar. O MariaDB precisa estar rodando (`sudo service mariadb start`). O `start` funciona a partir do `wsl.exe` porque cada serviço se separa da sessão com `setsid -f` e recebe um stdin aberto (sem isso o servidor e o cliente morriam quando a sessão do `wsl.exe` terminava).
+
 A mídia do jogo não está no repositório (ver `specs/00-assets.md`); sem ela partes da interface aparecem sem arte. Specs em `specs/` (processo SDD).
 
 Teste de fumaça ao vivo (com tudo no ar): `cd yukon-server && node test/smoke-live.mjs`. Faz login, adota um puffle descartável com bot, confere Hub, eventos, token do terminal, renomear/trocar papel e aposentar. Hub: `cd hub && npm test`. Servidor: `cd yukon-server && node --test "test/**/*.test.mjs"`.
