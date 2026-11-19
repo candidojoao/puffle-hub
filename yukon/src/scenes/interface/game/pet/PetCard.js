@@ -7,6 +7,8 @@ import Button from "../../../components/Button";
 import ShowHint from "../../../components/ShowHint";
 import SimpleButton from "../../../components/SimpleButton";
 /* START-USER-IMPORTS */
+
+import openTerminal from '@engine/hubui/TerminalOverlay' // puffle-hub
 /* END-USER-IMPORTS */
 
 export default class PetCard extends BaseWidget {
@@ -214,6 +216,9 @@ export default class PetCard extends BaseWidget {
 
         this.pet = null
 
+        // puffle-hub: aba </> (terminal do bot), ao lado da alça listrada
+        this.botTab = this.createBotTab(scene)
+
         /* END-USER-CTR-CODE */
     }
 
@@ -277,14 +282,55 @@ export default class PetCard extends BaseWidget {
         this.openInventory()
     }
 
+    // puffle-hub: aba </> ----------------------------------------------------------------------------
+    createBotTab(scene) {
+        const tab = scene.add.container(234, -126 + 64)
+        tab.visible = false
+        this.add(tab)
+
+        const handle = scene.add.image(8, 2, 'main', 'tab')
+        handle.angle = -90
+        tab.add(handle)
+
+        const label = scene.add.text(0, 0, '</>', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: '#ffd23f' })
+        label.setOrigin(0.5)
+        label.angle = -90
+        tab.add(label)
+
+        handle.setInteractive({ useHandCursor: true })
+        handle.on('pointerup', () => this.openBotTerminal())
+
+        return tab
+    }
+
+    openBotTerminal() {
+        if (!this.pet) return
+
+        const pet = this.pet
+        const game = this.scene.game
+        const network = this.network
+
+        network.events.once('bot_terminal', args => {
+            if (args.error) {
+                this.interface.prompt.showError(args.error)
+                return
+            }
+
+            openTerminal(game, { title: `${pet.name}  </>`, url: args.url, token: args.token })
+        })
+        network.send('bot_terminal', { petId: pet.id })
+    }
+
     openInventory() {
         this.tab.visible = false
+        this.botTab.visible = false
         this.inventory.show()
     }
 
     closeInventory() {
         this.inventory.close()
         this.tab.visible = true
+        if (this.botTab) this.botTab.visible = true
     }
 
     /* END-USER-CODE */

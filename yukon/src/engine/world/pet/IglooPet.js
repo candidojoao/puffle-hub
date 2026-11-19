@@ -396,8 +396,14 @@ export default class IglooPet extends BaseSprite {
         }
     }
 
+    // puffle-hub: a física do iglu (zona segura do puffle) não vem na mídia convertida; sem ela usa-se
+    // um retângulo padrão sobre o chão do iglu para o puffle poder aparecer e andar.
+    get fallbackZone() {
+        return { min: { x: 520, y: 600 }, max: { x: 1000, y: 780 } }
+    }
+
     getRandomSafePos() {
-        const bounds = this.safeZone.bounds
+        const bounds = this.safeZone ? this.safeZone.bounds : this.fallbackZone
 
         let x = 0
         let y = 0
@@ -414,6 +420,12 @@ export default class IglooPet extends BaseSprite {
     }
 
     isSafe(x, y) {
+        if (!this.safeZone) {
+            const zone = this.fallbackZone
+
+            return x >= zone.min.x && x <= zone.max.x && y >= zone.min.y && y <= zone.max.y
+        }
+
         return this.room.matter.containsPoint(this.safeZone, x, y)
     }
 
