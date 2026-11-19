@@ -27,7 +27,23 @@ function startFakeXai() {
                 const parsed = JSON.parse(body || '{}')
                 xaiRequests.push({ url: req.url, auth: req.headers.authorization, body: parsed })
                 if (req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401); return res.end('{"error":"chave"}') }
-                const last = parsed.messages.at(-1).content
+                const lastMsg = parsed.messages.at(-1)
+                const last = lastMsg.content ?? ''
+                if (lastMsg.role === 'tool') {
+                    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+                    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: `Ferramenta devolveu: ${last.slice(0, 160)}` } }] })}\n\n`)
+                    res.write('data: [DONE]\n\n')
+                    return res.end()
+                }
+                if (last.includes('USAR_FERRAMENTA')) {
+                    xaiRequests.at(-1).hadTools = Array.isArray(parsed.tools) && parsed.tools.map(t => t.function.name)
+                    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+                    // tool_call em pedaços, como a API faz: id+nome primeiro, argumentos depois
+                    res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'listar_', arguments: '' } }] } }] })}\n\n`)
+                    res.write(`data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, function: { name: 'bots', arguments: '{}' } }] } }] })}\n\n`)
+                    res.write('data: [DONE]\n\n')
+                    return res.end()
+                }
                 const words = (last.includes('FALHA') ? [] : `Resposta do Grok para: ${last}`.split(' '))
                 if (!words.length) { res.writeHead(500); return res.end('boom') }
                 res.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -130,4 +146,16 @@ test('Grok: o usuário digita no terminal (aba </>) e o turno vira reply com ori
     ws.close()
     assert.equal(hub.registry.get(61).status, 'idle')
     assert.deepEqual(replies.map(r => [r.origin, r.full]), [['terminal', 'Resposta do Grok para: olá']])
+})
+
+test('Grok: function calling — o modelo pede listar_bots, o Hub executa e o resultado volta ao modelo', async () => {
+    const r = await (await say(61, 'USAR_FERRAMENTA agora')).json()
+    // resposta final usa o resultado da ferramenta (que lista os bots do Hub, inclusive o próprio Grokito)
+    assert.match(r.full, /Ferramenta devolveu: .*Grokito/s)
+    const first = xaiRequests.find(q => q.hadTools)
+    assert.ok(first.hadTools.includes('listar_bots') && first.hadTools.includes('enviar_para_bot'))
+    const roles = xaiRequests.at(-1).body.messages.map(m => m.role)
+    assert.ok(roles.includes('tool'), 'o resultado da ferramenta foi enviado de volta como role=tool')
+    const s2 = strip(hub.sessions.scrollback(61))
+    assert.match(s2, /⚙ listar_bots/) // o uso da ferramenta aparece no terminal
 })

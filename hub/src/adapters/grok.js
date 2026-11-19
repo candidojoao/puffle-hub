@@ -10,11 +10,13 @@ const PROMPT = '\x1b[36mgrok>\x1b[0m '
 /**
  * REPL do Grok (sem CLI): "terminal virtual" com a mesma interface mínima de um pty
  * (write/onData/onExit/resize/kill) + onTurnStart/onTurnEnd/onReady, ligados à fila de turnos.
- * Streaming da API da xAI (compatível com a da OpenAI). Ferramentas MCP para o Grok: pendente.
+ * Streaming da API da xAI (compatível com a da OpenAI). Ferramentas do Hub (listar_bots, enviar_para_bot, ler_saida) por
+ * function calling: `launch.tools = { definitions, call(name, args) }` (o mesmo handler do MCP dos outros provedores).
  */
 export class GrokRepl {
     constructor(bot, launch = {}) {
         this.bot = bot
+        this.tools = launch.tools || null
         this.pid = 0
         this.history = launch.systemPrompt ? [{ role: 'system', content: launch.systemPrompt }] : []
         this.line = ''
@@ -80,15 +82,36 @@ export class GrokRepl {
         const promptId = `grok-${++this.seq}`
         this.cb.start?.({ promptId, prompt: text })
         let answer = ''
+        const mark = this.history.length
         try {
             const key = getApiKey('grok')
             if (!key) throw new Error('chave da API da xAI não configurada (PUT /connections/grok)')
             this.history.push({ role: 'user', content: text })
             this.emit('\x1b[33m●\x1b[0m ')
-            answer = await this.stream(key, delta => this.emit(delta.replace(/\r?\n/g, '\r\n')))
+            // Laço de ferramentas: o modelo pede uma ferramenta, o Hub executa, o resultado volta ao modelo (até 8 voltas).
+            for (let round = 0; ; round++) {
+                const { full, toolCalls } = await this.stream(key, delta => this.emit(delta.replace(/\r?\n/g, '\r\n')))
+                if (!toolCalls.length || !this.tools) { answer = full; break }
+                if (round >= 8) throw new Error('muitas chamadas de ferramenta seguidas')
+                this.history.push({
+                    role: 'assistant', content: full || null,
+                    tool_calls: toolCalls.map(c => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } }))
+                })
+                for (const call of toolCalls) {
+                    this.emit(`\r\n\x1b[2m⚙ ${call.name}\x1b[0m\r\n`)
+                    let result
+                    try {
+                        result = await this.tools.call(call.name, JSON.parse(call.arguments || '{}'))
+                    } catch (error) {
+                        result = `Erro: ${error.message}`
+                    }
+                    this.history.push({ role: 'tool', tool_call_id: call.id, content: String(result).slice(0, 8000) })
+                }
+                this.emit('\x1b[33m●\x1b[0m ')
+            }
             this.history.push({ role: 'assistant', content: answer })
         } catch (error) {
-            if (this.history.at(-1)?.role === 'user') this.history.pop() // não deixa pergunta sem resposta no histórico
+            this.history.length = mark // descarta tudo deste turno (pergunta, chamadas de ferramenta) em caso de erro
             answer = `[erro do Grok] ${error.message}`
             this.emit(`\x1b[31m${answer}\x1b[0m`)
         }
@@ -101,7 +124,14 @@ export class GrokRepl {
         const res = await fetch(`${config.xaiBaseUrl}/chat/completions`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-            body: JSON.stringify({ model: this.bot.config?.model || config.xaiModel, messages: this.history, stream: true }),
+            body: JSON.stringify({
+                model: this.bot.config?.model || config.xaiModel,
+                messages: this.history,
+                stream: true,
+                ...(this.tools?.definitions?.length ? {
+                    tools: this.tools.definitions.map(d => ({ type: 'function', function: { name: d.name, description: d.description, parameters: d.inputSchema } }))
+                } : {})
+            }),
             signal: this.abort.signal
         })
         if (!res.ok) {
@@ -111,6 +141,7 @@ export class GrokRepl {
         const decoder = new TextDecoder()
         let buffer = ''
         let full = ''
+        const calls = [] // tool_calls em pedaços: índice -> { id, name, arguments }
         for await (const chunk of res.body) {
             buffer += decoder.decode(chunk, { stream: true })
             let nl
@@ -121,12 +152,18 @@ export class GrokRepl {
                 const payload = line.slice(5).trim()
                 if (payload === '[DONE]') continue
                 try {
-                    const delta = JSON.parse(payload).choices?.[0]?.delta?.content
-                    if (delta) { full += delta; onDelta(delta) }
+                    const delta = JSON.parse(payload).choices?.[0]?.delta
+                    if (delta?.content) { full += delta.content; onDelta(delta.content) }
+                    for (const tc of delta?.tool_calls || []) {
+                        const c = (calls[tc.index ?? 0] ||= { id: '', name: '', arguments: '' })
+                        if (tc.id) c.id = tc.id
+                        if (tc.function?.name) c.name += tc.function.name
+                        if (tc.function?.arguments) c.arguments += tc.function.arguments
+                    }
                 } catch { /* pedaço incompleto/ignorável */ }
             }
         }
-        return full
+        return { full, toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })) }
     }
 }
 

@@ -53,6 +53,20 @@ export function createHub() {
     const checker = new ProviderChecker(sessions.adapters)
     const logins = new LoginManager(sessions.adapters, checker)
     const mcp = createMcpHandler({ registry, sessions, orchestrator })
+    // Grok não tem MCP: recebe as mesmas ferramentas do Hub por function calling (o handler é o do /mcp).
+    const baseLaunch = sessions.launchOptions
+    sessions.launchOptions = bot => ({
+        ...baseLaunch(bot),
+        tools: {
+            definitions: mcp.TOOLS,
+            async call(name, args) {
+                const r = await mcp.handle({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, bot)
+                const text = (r?.result?.content || []).map(c => c.text).join('\n') || r?.error?.message || ''
+                if (r?.result?.isError || r?.error) throw new Error(text || 'falha na ferramenta')
+                return text
+            }
+        }
+    })
     const tokens = new TokenStore(config.tokenTtlMs)
     const server = createServer()
     const wss = new WebSocketServer({ noServer: true })
