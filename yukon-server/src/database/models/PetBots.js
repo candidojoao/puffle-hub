@@ -28,7 +28,12 @@ export default class PetBots extends BaseModel {
                 config: {
                     type: DataTypes.JSON,
                     allowNull: true,
-                    defaultValue: null
+                    defaultValue: null,
+                    // No MariaDB a coluna JSON é LONGTEXT e volta como string: sempre devolver objeto.
+                    get() {
+                        const value = this.getDataValue('config')
+                        return typeof value === 'string' ? JSON.parse(value) : value
+                    }
                 },
                 isMaestro: {
                     type: DataTypes.BOOLEAN,
