@@ -1,7 +1,7 @@
 // puffle-hub: teste de fumaça ao vivo. Com Hub, servidor e MariaDB no ar (./dev.sh start):
 //   node test/smoke-live.mjs            (de yukon-server/)
 // Conversa com o servidor do jogo como o cliente (Socket.IO), usando um puffle descartável, e confere o resultado no Hub.
-// Usa a conta de teste (usuário `pinguim`, senha em ~/.config/puffle-hub/dev-account.txt; SMOKE_USER/SMOKE_PASS sobrescrevem).
+// Usa a conta de teste (usuário candidodev, senha em ~/.config/puffle-hub/dev-account.txt; SMOKE_USER/SMOKE_PASS sobrescrevem).
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -10,7 +10,7 @@ const require = createRequire(new URL('../../yukon/package.json', import.meta.ur
 const { io } = require('socket.io-client')
 const cfg = JSON.parse(readFileSync(new URL('../config/config.json', import.meta.url), 'utf8'))
 
-const user = process.env.SMOKE_USER || 'pinguim'
+const user = process.env.SMOKE_USER || 'candidodev'
 const pass = process.env.SMOKE_PASS || readFileSync(`${homedir()}/.config/puffle-hub/dev-account.txt`, 'utf8').trim()
 const origin = cfg.cors.origin
 const hub = path => fetch(`${cfg.hub.url}${path}`, { headers: { 'X-Hub-Secret': cfg.hub.secret } }).then(r => r.json())

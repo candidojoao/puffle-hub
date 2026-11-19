@@ -1,4 +1,5 @@
 import BaseUnloadableScene from '@scenes/base/BaseUnloadableScene'
+import { defaultIglooPhysics } from '@engine/hubui/iglooPhysics' // puffle-hub
 
 
 export default class RoomScene extends BaseUnloadableScene {
@@ -201,7 +202,8 @@ export default class RoomScene extends BaseUnloadableScene {
     get roomPhysics() {
         let key = this.key.toLowerCase()
 
-        return this.cache.json.get(`${key}-physics`)
+        // puffle-hub: sem o JSON "<sala>-physics" na mídia, usa a física desenhada em código (iglus)
+        return this.cache.json.get(`${key}-physics`) || (this.isIgloo ? defaultIglooPhysics(key) : undefined)
     }
 
 

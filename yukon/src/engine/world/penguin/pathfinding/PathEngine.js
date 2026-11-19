@@ -1,3 +1,5 @@
+import { iglooSpawn } from '@engine/hubui/iglooPhysics' // puffle-hub
+
 export default class PathEngine {
 
     static speed = 4
@@ -19,11 +21,10 @@ export default class PathEngine {
         penguin.x = this.clampX(penguin.x)
         penguin.y = this.clampY(penguin.y)
 
-        if (!this.isBlocked(penguin)) return
+        // puffle-hub: (0,0) é o valor "sem posição" do join_igloo; nunca é aceito como ponto de nascimento.
+        if (!this.isUnset(penguin) && !this.isBlocked(penguin)) return
 
-        let room = (penguin.room.isIgloo)
-            ? penguin.crumbs.igloos[penguin.room.args.type]
-            : penguin.crumbs.rooms[penguin.room.id]
+        const room = this.getSpawn(penguin)
 
         for (let i = 0; i < 25; i++) {
             let random = this.getRandomPos(room.x, room.y, 80)
@@ -34,6 +35,25 @@ export default class PathEngine {
         }
 
         penguin.setPos(room.x, room.y)
+    }
+
+    // puffle-hub: ponto de nascimento da sala. Iglus: x/y do crumb se existirem, senão o spawn do iglu desenhado por nós, senão o centro.
+    static getSpawn(penguin) {
+        const room = (penguin.room.isIgloo)
+            ? penguin.crumbs.igloos[penguin.room.args.type]
+            : penguin.crumbs.rooms[penguin.room.id]
+
+        if (room && Number.isFinite(room.x) && Number.isFinite(room.y) && !(room.x === 0 && room.y === 0)) {
+            return { x: room.x, y: room.y }
+        }
+
+        const own = penguin.room.isIgloo ? iglooSpawn(penguin.room.key.toLowerCase()) : null
+
+        return own || { x: 760, y: 700 }
+    }
+
+    static isUnset(penguin) {
+        return !Number.isFinite(penguin.x) || !Number.isFinite(penguin.y) || (penguin.x === 0 && penguin.y === 0)
     }
 
     /**
@@ -141,6 +161,8 @@ export default class PathEngine {
     }
 
     static isBlocked(penguin, x = penguin.x, y = penguin.y) {
+        if (!penguin.room.block) return false // puffle-hub: sala sem física
+
         return penguin.room.matter.containsPoint(penguin.room.block, x, y)
     }
 

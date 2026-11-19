@@ -264,7 +264,7 @@ export default class PlayerCard extends BaseWidget {
     }
 
     setCoins(coins) {
-        this.coins.text = `Your Coins: ${coins}`
+        this.coins.text = `Suas moedas: ${coins}`
     }
 
     updateInventory() {
