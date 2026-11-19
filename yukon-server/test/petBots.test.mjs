@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { AdoptError, HubClient, adoptWithBot, validateBot } from '../src/utils/petBots.js'
+import { AdoptError, HubClient, adoptWithBot, parseBotMessage, validateBot } from '../src/utils/petBots.js'
 
 const SECRET = 'segredo-do-hub-123456'
 let hubServer, hubUrl, hubCalls, hubMode
@@ -106,4 +106,23 @@ test('Hub não configurado no servidor: recusa antes de tocar no banco', async (
     const store = fakeStore()
     await assert.rejects(adoptWithBot({ store, hub: new HubClient({}), userId: 7, typeId: 2, name: 'Rev', bot: validBot }), /Hub não está configurado/)
     assert.deepEqual(store.log, [])
+})
+
+test('parseBotMessage: @nome + texto (UTF-8, várias linhas); formato errado vira erro', () => {
+    assert.deepEqual(parseBotMessage('@Revisor olá, ação concluída'), { name: 'Revisor', text: 'olá, ação concluída' })
+    assert.deepEqual(parseBotMessage('  @todos  linha 1\nlinha 2  '), { name: 'todos', text: 'linha 1\nlinha 2' })
+    assert.equal(parseBotMessage('@Revisor').error, 'Use: @nome mensagem')
+    assert.equal(parseBotMessage('@ texto').error, 'Use: @nome mensagem')
+    assert.equal(parseBotMessage('sem arroba').error, 'Use: @nome mensagem')
+    assert.equal(parseBotMessage(42).error, 'Use: @nome mensagem')
+    assert.equal(parseBotMessage('@x ' + 'ü'.repeat(5000)).text.length, 5000) // texto longo
+})
+
+test('HubClient.json: devolve o corpo, aceita timeout próprio e erro vira AdoptError com o motivo', async () => {
+    hubCalls = []; hubMode = 'ok'
+    const body = await hub().json('POST', '/bots/9/messages', { text: 'oi' }, 3000)
+    assert.deepEqual(body, {})
+    assert.equal(hubCalls[0].url, '/bots/9/messages')
+    hubMode = 'recusa'
+    await assert.rejects(hub().json('POST', '/bots', {}), /recusou o bot: nome já usado/)
 })

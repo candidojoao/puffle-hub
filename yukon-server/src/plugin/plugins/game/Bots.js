@@ -2,7 +2,7 @@
 // usando o segredo; o servidor chama o Hub e devolve só o necessário (status, tokens de uso único).
 import GamePlugin from '@plugin/GamePlugin'
 
-import { HubClient, AdoptError, botProviders, validateBot } from '@utils/petBots'
+import { HubClient, AdoptError, botProviders, validateBot, parseBotMessage } from '@utils/petBots'
 import { hasProps, isNumber } from '@utils/validation'
 
 
@@ -110,16 +110,16 @@ export default class Bots extends GamePlugin {
 
     // F4: "@nome texto" -> o bot do dono com esse nome. Resposta assíncrona (bot_message); o jogo não trava.
     botChat(args, user) {
-        if (!hasProps(args, 'message') || typeof args.message !== 'string' || !args.message.startsWith('@')) return
+        if (!hasProps(args, 'message') || typeof args.message !== 'string' || !args.message.trimStart().startsWith('@')) return
 
-        const match = /^@(\S+)\s+([\s\S]+)$/.exec(args.message.trim())
+        const parsed = parseBotMessage(args.message)
         const max = this.config.hub?.maxMessage || 20000
 
-        if (!match) {
-            return user.send('bot_message', { error: 'Use: @nome mensagem' })
+        if (parsed.error) {
+            return user.send('bot_message', { error: parsed.error })
         }
 
-        const [, name, text] = match
+        const { name, text } = parsed
 
         if (name.toLowerCase() === 'todos') {
             if (text.length > max) return user.send('bot_message', { error: `Mensagem acima do limite (${max} caracteres).` })

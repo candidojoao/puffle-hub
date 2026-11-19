@@ -27,6 +27,20 @@ export function validateBot(bot) {
     return { bot: { provider: bot.provider, role, workdir, config } }
 }
 
+/**
+ * "@nome texto" -> { name, text } (nome sem diferenciar maiúsculas fica a cargo de quem chama).
+ * Texto pode ter várias linhas e qualquer caractere (UTF-8). Retorna { error } se o formato estiver errado.
+ */
+export function parseBotMessage(message) {
+    const clean = typeof message === 'string' ? message.trim() : ''
+
+    if (!clean.startsWith('@')) return { error: 'Use: @nome mensagem' }
+
+    const match = /^@(\S+)\s+([\s\S]+)$/.exec(clean)
+
+    return match ? { name: match[1], text: match[2] } : { error: 'Use: @nome mensagem' }
+}
+
 /** Cliente HTTP do Hub (127.0.0.1). O segredo vem do config.json do servidor; nunca vai ao cliente do jogo. */
 export class HubClient {
     constructor({ url, secret, timeoutMs = 5000 } = {}, fetchImpl = globalThis.fetch) {

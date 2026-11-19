@@ -43,7 +43,7 @@ export default class Chat extends GamePlugin {
         }
 
         // puffle-hub: mensagens @nome são para os bots (plugin Bots.js: UTF-8, texto longo) e não vão à sala
-        if (args.message.startsWith('@')) {
+        if (args.message.trimStart().startsWith('@')) {
             return
         }
 
