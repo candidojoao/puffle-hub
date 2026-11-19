@@ -28,3 +28,18 @@ e os arquivos `.env` também estão no `.gitignore`.
 git subtree pull --prefix=yukon https://github.com/wizguin/yukon main
 git subtree pull --prefix=yukon-server https://github.com/wizguin/yukon-server master
 ```
+
+
+## Como rodar (WSL)
+
+Pré-requisitos (uma vez):
+1. MariaDB: `sudo apt install -y mariadb-server && sudo service mariadb start`; criar o banco `puffle_hub` e um usuário só dele; importar `yukon-server/yukon.sql` e `yukon-server/migrations/pet_bots.sql`.
+2. `yukon-server/config/config.json` (a partir de `config_example.json`): banco, `crypto.secret` e o bloco `hub` (`url` e `secret` = o `HUB_SECRET` do Hub). Arquivo fora do git.
+3. `hub/.env` (a partir de `hub/.env.example`) com `HUB_SECRET`. Fora do git.
+4. `npm install` em `hub/`, `yukon-server/` e `yukon/`.
+5. Conta de teste: `cd yukon-server && npx babel-node utils/dev-user.js <nome 4-12> <senha>` (o upstream cria contas por PHP).
+6. Os provedores usam o login do próprio CLI (`claude auth login`, `codex login`) ou, no jogo, o botão "Conexões" no card do pinguim.
+
+Uso diário: `./dev.sh start` (Hub, servidor e cliente) e abrir http://localhost:8080. `./dev.sh status|logs|stop`.
+
+A mídia do jogo não está no repositório (ver `specs/00-assets.md`); sem ela partes da interface aparecem sem arte. Specs em `specs/` (processo SDD).
