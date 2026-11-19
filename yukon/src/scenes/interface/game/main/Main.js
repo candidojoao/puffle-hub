@@ -395,6 +395,12 @@ export default class Main extends BaseScene {
     create() {
         this._create()
 
+        // puffle-hub: o selo de membro da mídia convertida (94x80) é maior que o botão azul da HUD (58x56) e estoura a barra;
+        // força o tamanho de exibição para caber no slot, mantendo a proporção e o centro.
+        const badge = this.children.list.find(c => c.frame && c.frame.name === 'badge-member')
+
+        if (badge) badge.setScale(Math.min(46 / badge.width, 40 / badge.height))
+
         this.events.on('sleep', this.onSleep, this)
         this.events.on('wake', this.onWake, this)
 
