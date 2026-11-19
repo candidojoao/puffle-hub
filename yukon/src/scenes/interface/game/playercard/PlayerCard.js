@@ -10,6 +10,8 @@ import InventorySort from "./inventory_sort/InventorySort";
 import Inventory from "./inventory/Inventory";
 import Animation from "../../../components/Animation";
 /* START-USER-IMPORTS */
+
+import openConnectionsPanel from '@engine/hubui/ConnectionsPanel' // puffle-hub
 /* END-USER-IMPORTS */
 
 export default class PlayerCard extends BaseWidget {
@@ -170,6 +172,16 @@ export default class PlayerCard extends BaseWidget {
         // Active player id
         this.id = null
 
+        // puffle-hub: seção "Conexões" (F1), só no card do próprio pinguim
+        this.connectionsButton = scene.add.text(0, -200, 'Conexões', {
+            fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold', color: '#10243f', backgroundColor: '#ffd23f', padding: { x: 12, y: 4 }
+        })
+        this.connectionsButton.setOrigin(0.5)
+        this.connectionsButton.visible = false
+        this.connectionsButton.setInteractive({ useHandCursor: true })
+        this.connectionsButton.on('pointerup', () => openConnectionsPanel(scene.game, this.network))
+        this.add(this.connectionsButton)
+
         this.spinnerTween = scene.tweens.add({
             targets: spinner,
             angle: { from: 0, to: 180 },
@@ -240,6 +252,7 @@ export default class PlayerCard extends BaseWidget {
         this.inventory.visible = isClient
         this.stats.visible = isClient
         this.buttons.visible = !isClient
+        this.connectionsButton.visible = isClient
 
         if (isClient) {
             this.updateInventory()

@@ -17,6 +17,7 @@ export default class Bots extends GamePlugin {
             'provider_test': this.providerTest,
             'send_message': this.botChat,
             'hub_events': this.hubEvents,
+            'provider_key': this.providerKey,
             'bot_terminal': this.botTerminal
         }
     }
@@ -99,6 +100,17 @@ export default class Bots extends GamePlugin {
             const reply = await this.hub.json('POST', `/bots/${pet.id}/messages`, { text }, this.config.hub?.replyTimeoutMs || 660000)
 
             user.send('bot_message', { petId: pet.id, name: pet.name, short: reply.short, full: reply.full })
+        })
+    }
+
+    // F1: chave da API do Grok. Vai direto ao Hub (arquivo 0600); o servidor não guarda nem registra (ver BaseHandler)
+    providerKey(args, user) {
+        if (!hasProps(args, 'provider', 'apiKey') || args.provider !== 'grok' || typeof args.apiKey !== 'string') return
+
+        return this.safe(user, 'provider_key', async () => {
+            await this.hub.json('PUT', '/connections/grok', { apiKey: args.apiKey })
+
+            user.send('provider_key', { provider: 'grok', configured: true })
         })
     }
 

@@ -29,7 +29,10 @@ export default class BaseHandler {
     handle(message, user) {
         try {
             if (this.logging) {
-                console.log(`[${this.id}] Received: ${message.action} ${JSON.stringify(message.args)}`)
+                // puffle-hub: segredos (chave do Grok) nunca vão para o log
+                const args = message.action === 'provider_key' ? '[oculto]' : JSON.stringify(message.args)
+
+                console.log(`[${this.id}] Received: ${message.action} ${args}`)
             }
 
             if (this.handleGuard(message, user)) {
