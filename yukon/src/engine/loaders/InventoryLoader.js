@@ -11,6 +11,8 @@ export default class InventoryLoader extends BaseLoader {
         this.slots = inventory.slots
 
         this.page
+        // puffle-hub: ids cujo ícone falhou (não são mais listados)
+        this.failed = new Set()
         this.validSlots = ['large-box', 'large-box-hover']
 
         this.baseURL = '/assets/media/clothing/icon/120/'
@@ -48,6 +50,7 @@ export default class InventoryLoader extends BaseLoader {
 
     addSpinner(slot) {
         let spinner = this.scene.add.image(slot.x, slot.y, 'main', 'spinner')
+        spinner.setDisplaySize(slot.displayWidth * 0.5, slot.displayHeight * 0.5) // puffle-hub: não maior que o slot
         this.inventory.container.add(spinner)
 
         this.scene.tweens.add({
@@ -86,7 +89,38 @@ export default class InventoryLoader extends BaseLoader {
     onLoadError(file) {
         let item = this.getKeyId(file.key)
 
-        this.addIcon(item, 'main', 'x-icon')
+        // puffle-hub: sem ícone local. Em vez do frame 'x-icon' (inexistente) e do carregando gigante, desenha um quadrinho no tamanho do slot.
+        this.failed.add(String(item))
+        this.addPlaceholder(item)
+    }
+
+    addPlaceholder(item) {
+        if (!this.inventory.visible || !this.page) return
+
+        let index = this.page.indexOf(item)
+        let slot = this.slots[index]
+
+        if (!slot || !this.validSlots.includes(slot.frame.name)) return
+
+        if (slot.item) slot.item.destroy()
+        if (slot.spinner) slot.spinner.destroy()
+
+        const size = Math.round(Math.min(slot.displayWidth, slot.displayHeight) * 0.7)
+        const half = size / 2
+        const g = this.scene.add.graphics({ x: slot.x, y: slot.y })
+
+        g.fillStyle(0xe8edf3, 1)
+        g.fillRoundedRect(-half, -half, size, size, 10)
+        g.lineStyle(3, 0x9aa7b5, 1)
+        g.strokeRoundedRect(-half, -half, size, size, 10)
+        g.lineStyle(5, 0x9aa7b5, 1)
+        g.lineBetween(-half * 0.4, -half * 0.4, half * 0.4, half * 0.4)
+        g.lineBetween(half * 0.4, -half * 0.4, -half * 0.4, half * 0.4)
+
+        this.inventory.container.add(g)
+
+        g.id = item
+        slot.item = g
     }
 
     addIcon(item, key, frame = null) {

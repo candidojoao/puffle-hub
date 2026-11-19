@@ -239,6 +239,12 @@ export default class Inventory extends BaseContainer {
 
         this.inventoryLoader = new InventoryLoader(scene, this)
 
+        // puffle-hub: na mídia convertida o fundo do inventário traz as caixas 118x119 deslocadas (+77,-27) em relação aos slots e o
+        // quadro do slot ("large-box") sai com 60x60. Alinha o fundo às posições dos slots e leva os quadros ao tamanho das caixas
+        // (120x120 = tamanho do ícone), para o ícone ficar centralizado e sem caixas de carregamento sobrando ao lado.
+        this.inventory_bg.setPosition(133, 243)
+        for (const slot of this.slots) slot.setScale(2)
+
         this.inventory_bg.setInteractive({ pixelPerfect: true })
 
         /* END-USER-CTR-CODE */
@@ -256,7 +262,8 @@ export default class Inventory extends BaseContainer {
         }
 
         // puffle-hub (R-A2): roupa sem sprite local não aparece (a mídia convertida é parcial); `art` vem do crumbs
-        return Object.values(inventory).flat().filter(id => this.crumbs.items[id]?.art !== false)
+        // puffle-hub: também esconde os ids cujo ícone falhou ao carregar nesta sessão
+        return Object.values(inventory).flat().filter(id => this.crumbs.items[id]?.art !== false && !this.inventoryLoader.failed.has(String(id)))
     }
 
     get maxPage() {
