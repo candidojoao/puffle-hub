@@ -12,6 +12,15 @@ let hub
 const base = () => `http://127.0.0.1:${config.port}`
 const auth = { 'X-Hub-Secret': SECRET, 'Content-Type': 'application/json' }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+/** Espera a condição ficar verdadeira (até `ms`): robusto sob carga, ao contrário de um sleep fixo. */
+async function waitFor(cond, ms = 8000) {
+    const t0 = Date.now()
+    while (Date.now() - t0 < ms) {
+        if (cond()) return true
+        await sleep(40)
+    }
+    return cond()
+}
 const say = (petId, text) => fetch(`${base()}/bots/${petId}/messages`, { method: 'POST', headers: auth, body: JSON.stringify({ text }) }).then(r => r.json())
 
 before(async () => {
@@ -41,8 +50,7 @@ test('sessão ociosa é encerrada e reabre sozinha na próxima mensagem (sem per
     hub.sessions.on('idle_stop', e => stops.push(e.petId))
     assert.equal((await say(71, 'primeira')).full, 'eco: [chat] primeira')
     assert.equal(hub.sessions.has(71), true)
-    await sleep(1500)
-    assert.equal(hub.sessions.has(71), false, 'sessão encerrada por ociosidade')
+    assert.ok(await waitFor(() => !hub.sessions.has(71)), 'sessão encerrada por ociosidade')
     assert.ok(stops.includes(71))
     assert.equal(hub.registry.get(71).status, 'stopped')
     assert.equal((await say(71, 'segunda')).full, 'eco: [chat] segunda') // reabriu sob demanda
@@ -58,8 +66,7 @@ test('terminal aberto no jogo segura a sessão; ao fechar, ela volta a poder ser
     await sleep(1500)
     assert.equal(hub.sessions.has(72), true, 'com alguém olhando, não encerra')
     ws.close()
-    await sleep(1800)
-    assert.equal(hub.sessions.has(72), false, 'sem ninguém olhando e ociosa, encerra')
+    assert.ok(await waitFor(() => !hub.sessions.has(72)), 'sem ninguém olhando e ociosa, encerra')
 })
 
 test('turno em andamento nunca é encerrado por ociosidade', async () => {
