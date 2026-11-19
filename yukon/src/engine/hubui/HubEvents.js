@@ -52,5 +52,13 @@ export default function connectHubEvents(plugin, { url, token }) {
     }
     ws.onerror = () => {}
 
+    // Hub reiniciou ou a rede caiu: pede um token novo ao servidor do jogo e reconecta (tentativas a cada 3 s)
+    ws.onclose = () => {
+        if (network.hubEventsWs !== ws) return
+
+        network.hubEventsWs = null
+        setTimeout(() => plugin.requestEvents(), 3000)
+    }
+
     return ws
 }

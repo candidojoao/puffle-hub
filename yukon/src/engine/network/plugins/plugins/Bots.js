@@ -28,7 +28,13 @@ export default class Bots extends Plugin {
     }
 
     hubEvents(args) {
-        if (args.error || this.network.hubEventsWs) return
+        if (args.error) {
+            // Hub fora do ar: tenta de novo em alguns segundos (o jogo segue normal)
+            if (!this.network.hubEventsWs) setTimeout(() => this.requestEvents(), 5000)
+            return
+        }
+
+        if (this.network.hubEventsWs) return
 
         this.network.hubEventsWs = connectHubEvents(this, args)
     }
