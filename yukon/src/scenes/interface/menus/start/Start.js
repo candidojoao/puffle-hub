@@ -82,7 +82,9 @@ export default class Start extends BaseScene {
     // puffle-hub: ferramenta local de um usuário só. Esconde blog, "criar conta", "seja membro" e os pinguins de
     // placeholder (arte aproximada, specs/00-assets.md): a tela inicial fica só com o logo e o botão START.
     // (No construtor o Phaser ainda não criou this.events; init() roda com a cena pronta.)
-    init() {
+    init(...args) {
+        super.init(...args) // BaseScene.init liga network/world/interface: sem isto o botão START quebra
+
         this.events.once('scene-awake', () => {
             const hide = ['blog', 'blog-text', 'create-button', 'member-button', 'penguin-1', 'penguin-2']
 
