@@ -16,6 +16,7 @@ export default class Bots extends GamePlugin {
             'provider_login': this.providerLogin,
             'provider_test': this.providerTest,
             'send_message': this.botChat,
+            'hub_events': this.hubEvents,
             'bot_terminal': this.botTerminal
         }
     }
@@ -98,6 +99,15 @@ export default class Bots extends GamePlugin {
             const reply = await this.hub.json('POST', `/bots/${pet.id}/messages`, { text }, this.config.hub?.replyTimeoutMs || 660000)
 
             user.send('bot_message', { petId: pet.id, name: pet.name, short: reply.short, full: reply.full })
+        })
+    }
+
+    // F8: token de uso único para o cliente ouvir os eventos do Hub (status, respostas, conversas entre bots)
+    hubEvents(args, user) {
+        return this.safe(user, 'hub_events', async () => {
+            const { token } = await this.hub.json('POST', '/sessions/*/token', {})
+
+            user.send('hub_events', { token, url: `${this.wsBase}/events` })
         })
     }
 

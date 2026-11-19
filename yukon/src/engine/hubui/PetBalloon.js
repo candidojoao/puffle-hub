@@ -42,3 +42,27 @@ export default function showPetBalloon(pet, text, { error = false, ms = 9000 } =
     container.once('destroy', cleanup)
     room.time.delayedCall(ms, () => container.destroy())
 }
+
+/** Rótulo sob o puffle (ex.: "conversando com Maestro"). `null` remove. */
+export function setPetStatus(pet, text) {
+    const room = pet.room
+    if (!room || !pet.active) return
+
+    if (pet.phStatus) {
+        pet.phStatus.destroy()
+        pet.phStatus = null
+    }
+
+    if (!text) return
+
+    const label = room.add.text(pet.x, pet.y + 18, text, {
+        fontFamily: 'Arial', fontSize: '18px', color: '#ffffff', backgroundColor: '#0a4b91', padding: { x: 8, y: 3 }
+    })
+    label.setOrigin(0.5, 0)
+    label.setDepth(100000)
+    pet.phStatus = label
+
+    const follow = () => label.setPosition(pet.x, pet.y + 18)
+    room.events.on('update', follow)
+    label.once('destroy', () => room.events.off('update', follow))
+}

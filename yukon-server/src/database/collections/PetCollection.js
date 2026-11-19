@@ -81,7 +81,12 @@ export default class PetCollection extends Collection {
     async updatePets() {
         const updates = []
 
+        // puffle-hub: puffles com bot não sofrem decay, não fogem (o que apagaria o vínculo) e não mandam cartões de fome
+        const botIds = await this.getBotIds()
+
         for (const pet of this.values) {
+            if (botIds.has(pet.id)) continue
+
             this.decreaseStats(pet)
 
             if (this.checkRunAway(pet)) continue
@@ -96,6 +101,21 @@ export default class PetCollection extends Collection {
 
         // Schedule next update
         this.petUpdate = setTimeout(() => this.updatePets(), updatePetsInterval)
+    }
+
+    async getBotIds() {
+        try {
+            const ids = this.keys.map(Number)
+            const bots = ids.length ? await this.db.petBots.findAll({ where: { petId: ids }, attributes: ['petId'] }) : []
+
+            return new Set(bots.map(bot => bot.petId))
+
+        } catch (error) {
+            this.handler.error(error)
+
+            // Na dúvida, protege todos: perder um puffle-bot é pior que não aplicar o decay
+            return new Set(this.keys.map(Number))
+        }
     }
 
     decreaseStats(pet) {

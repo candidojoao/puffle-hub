@@ -2,6 +2,7 @@
 import Plugin from '../Plugin'
 
 import showPetBalloon from '@engine/hubui/PetBalloon'
+import connectHubEvents from '@engine/hubui/HubEvents'
 
 
 export default class Bots extends Plugin {
@@ -10,11 +11,26 @@ export default class Bots extends Plugin {
         super(network)
 
         this.events = {
-            'bot_message': this.botMessage
+            'bot_message': this.botMessage,
+            'hub_events': this.hubEvents,
+            'load_player': this.requestEvents
         }
 
         // Log das conversas por puffle (a aba </> / log do bot lê daqui)
         network.botLog = network.botLog || {}
+    }
+
+    // F8: depois do login pede o token e abre o WebSocket de eventos do Hub (uma vez por sessão do jogo)
+    requestEvents() {
+        if (this.network.hubEventsWs) return
+
+        this.network.send('hub_events')
+    }
+
+    hubEvents(args) {
+        if (args.error || this.network.hubEventsWs) return
+
+        this.network.hubEventsWs = connectHubEvents(this, args)
     }
 
     botMessage(args) {
