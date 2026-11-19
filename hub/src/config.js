@@ -8,9 +8,9 @@ export const config = {
         .split(',').map(s => s.trim()).filter(Boolean),
     claudeBin: env.CLAUDE_BIN || 'claude',
     codexBin: env.CODEX_BIN || 'codex',
-    // Grok (API oficial da xAI, compatível com a da OpenAI). Modelo padrão = placeholder: confirmar na doc da xAI.
+    // Grok (API oficial da xAI, compatível com a da OpenAI). Modelo padrão confirmado na doc da xAI em 2026-11-18.
     xaiBaseUrl: (env.XAI_BASE_URL || 'https://api.x.ai/v1').replace(/\/$/, ''),
-    xaiModel: env.XAI_MODEL || 'grok-4',
+    xaiModel: env.XAI_MODEL || 'grok-4.7',
     codexModel: env.CODEX_MODEL || '', // vazio = padrão do CLI
     codexReadyDelayMs: Number(env.CODEX_READY_DELAY_MS || 5000),
     maxMessage: Number(env.BOTS_MAX_MESSAGE || 20000),
