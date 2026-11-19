@@ -184,7 +184,7 @@ export default class Bots extends GamePlugin {
         })
     }
 
-    // F6: trocar provedor/papel/diretório sem readotar. Banco primeiro (fonte da verdade), depois o Hub; a sessão atual é
+    // F6: trocar provedor/papel/diretório sem readotar. Hub primeiro (valida), depois o banco (fonte da verdade); a sessão atual é
     // encerrada para a próxima mensagem abrir uma já com a nova configuração.
     botUpdate(args, user) {
         if (!hasProps(args, 'petId', 'bot') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
@@ -193,16 +193,36 @@ export default class Bots extends GamePlugin {
 
         if (v.error) return user.send('bot_update', { petId: args.petId, error: v.error })
 
+        // F6: renomear (opcional). Mesmas regras da adoção; não pode repetir o nome de outro puffle do dono.
+        const pet = user.pets.get(args.petId)
+        const newName = typeof args.name === 'string' ? args.name.trim() : null
+        const rename = newName !== null && newName !== pet.name
+
+        if (rename) {
+            const clash = user.pets.values.some(p => p.id !== pet.id && p.name.toLowerCase() === newName.toLowerCase())
+
+            if (!user.pets.checkName(newName) || clash) {
+                return user.send('bot_update', { petId: args.petId, error: clash ? 'Você já tem um puffle com esse nome.' : 'Nome inválido (1 a 12 letras).' })
+            }
+        }
+
         return this.safe(user, 'bot_update', async () => {
             await this.ensureBot(user, args.petId)
+
+            // Hub primeiro (ele valida nome único e config): se recusar, nada foi alterado no banco.
+            await this.hub.json('PATCH', `/bots/${args.petId}`, rename ? { ...v.bot, name: newName } : v.bot)
+
+            if (rename) {
+                await pet.update({ name: newName })
+            }
+
             await this.db.petBots.update(
                 { provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir, config: v.bot.config },
                 { where: { petId: args.petId } }
             )
-            await this.hub.json('PATCH', `/bots/${args.petId}`, v.bot)
             await this.hub.json('POST', `/bots/${args.petId}/stop`, {})
 
-            user.send('bot_update', { petId: args.petId, ok: true, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
+            user.send('bot_update', { petId: args.petId, ok: true, name: pet.name, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
         })
     }
 

@@ -7,6 +7,7 @@ export default function openBotSettings(game, { petId, name, network }) {
     let close = () => {}
     const provider = el('select', { style: 'width:100%;padding:7px;border-radius:7px;border:2px solid #4aa3ff' },
         ...Object.entries(LABELS).map(([value, label]) => el('option', { value }, label)))
+    const nameInput = el('input', { maxlength: '12', value: name })
     const role = el('input', { maxlength: '120' })
     const workdir = el('input', { maxlength: '500', placeholder: '/home/usuario/meu-projeto' })
     const msg = el('div', { class: 'ph-msg' }, 'Carregando…')
@@ -14,6 +15,7 @@ export default function openBotSettings(game, { petId, name, network }) {
     const card = el('div', { class: 'ph-card' },
         el('h2', {}, `Bot de ${name}`),
         el('p', { class: 'ph-sub' }, 'Ao salvar, a sessão atual é encerrada e a próxima mensagem abre uma nova com esta configuração.'),
+        el('label', {}, 'Nome do puffle (até 12 letras)'), nameInput,
         el('label', {}, 'Provedor'), provider,
         el('label', {}, 'Papel'), role,
         el('label', {}, 'Diretório de trabalho'), workdir,
@@ -39,8 +41,15 @@ export default function openBotSettings(game, { petId, name, network }) {
         msg.textContent = 'Salvando…'
         network.events.once('bot_update', args => {
             if (args.error) { msg.textContent = args.error; return }
+
+            // atualiza o nome no jogo sem recarregar
+            const pet = game.scene.getScene('WorldController').room?.pets?.[petId]
+            if (pet && args.name) {
+                pet.name = args.name
+                if (pet.petCard && pet.petCard.pet === pet) pet.petCard.name.text = args.name
+            }
             close()
         })
-        network.send('bot_update', { petId, bot })
+        network.send('bot_update', { petId, bot, name: nameInput.value.trim() })
     }
 }
