@@ -103,6 +103,13 @@ export default class PetCollection extends Collection {
         this.petUpdate = setTimeout(() => this.updatePets(), updatePetsInterval)
     }
 
+    // puffle-hub: remover um puffle também remove o bot (e encerra a sessão) no Hub
+    remove(key) {
+        super.remove(key)
+
+        new HubClient(this.user.config.hub).removeBot(key).catch(() => {})
+    }
+
     async getBotIds() {
         try {
             const ids = this.keys.map(Number)

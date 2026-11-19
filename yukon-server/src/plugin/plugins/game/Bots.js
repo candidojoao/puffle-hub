@@ -17,6 +17,7 @@ export default class Bots extends GamePlugin {
             'provider_test': this.providerTest,
             'send_message': this.botChat,
             'hub_events': this.hubEvents,
+            'join_server': this.syncBots,
             'provider_key': this.providerKey,
             'bot_terminal': this.botTerminal
         }
@@ -73,6 +74,37 @@ export default class Bots extends GamePlugin {
         })
     }
 
+    // T2: o registro do Hub é só memória (reiniciou, perdeu). O MySQL (pet_bots) é a fonte da verdade: registra no Hub os
+    // bots que faltam. Nunca re-registra um que já existe (trocaria os tokens e derrubaria a sessão em andamento).
+    async ensureBot(user, petId) {
+        try {
+            await this.hub.json('GET', `/bots/${petId}`)
+
+            return
+        } catch {
+            // não está no Hub: registra a partir do banco
+        }
+
+        const row = await this.db.petBots.findOne({ where: { petId } })
+        const pet = user.pets.get(petId)
+
+        if (!row || !pet) return
+
+        await this.hub.registerBot({
+            petId, userId: user.id, name: pet.name, provider: row.provider, role: row.role, workdir: row.workdir, config: row.config
+        })
+    }
+
+    async syncBots(args, user) {
+        try {
+            for (const id of user.pets.keys.map(Number)) {
+                await this.ensureBot(user, id)
+            }
+        } catch {
+            // Hub fora do ar: o jogo segue normalmente; os bots voltam no próximo login ou na próxima mensagem
+        }
+    }
+
     // F4: "@nome texto" -> o bot do dono com esse nome. Resposta assíncrona (bot_message); o jogo não trava.
     botChat(args, user) {
         if (!hasProps(args, 'message') || typeof args.message !== 'string' || !args.message.startsWith('@')) return
@@ -97,6 +129,8 @@ export default class Bots extends GamePlugin {
 
         // o Hub segura a resposta até o bot terminar o turno (pode demorar): sem o timeout curto padrão
         return this.safe(user, 'bot_message', async () => {
+            await this.ensureBot(user, pet.id)
+
             const reply = await this.hub.json('POST', `/bots/${pet.id}/messages`, { text }, this.config.hub?.replyTimeoutMs || 660000)
 
             user.send('bot_message', { petId: pet.id, name: pet.name, short: reply.short, full: reply.full })
@@ -128,6 +162,8 @@ export default class Bots extends GamePlugin {
         if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
 
         return this.safe(user, 'bot_terminal', async () => {
+            await this.ensureBot(user, args.petId)
+
             const { token } = await this.hub.json('POST', `/sessions/${args.petId}/token`, {})
 
             user.send('bot_terminal', { petId: args.petId, token, url: `${this.wsBase}/term/${args.petId}` })
