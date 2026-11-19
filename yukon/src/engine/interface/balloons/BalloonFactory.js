@@ -1,5 +1,6 @@
 import EmoteBalloon from './EmoteBalloon'
 import TextBalloon from './TextBalloon'
+import showPetBalloon from '@engine/hubui/PetBalloon' // puffle-hub
 
 
 export default class BalloonFactory {
@@ -58,6 +59,14 @@ export default class BalloonFactory {
         }
 
         if (!penguin.visible) {
+            return
+        }
+
+        // puffle-hub: a arte do balão de texto ("main/balloon-text") não existe na mídia convertida; sem ela o pinguim falava e
+        // nada aparecia. Usa o balão desenhado em código (o mesmo dos puffles).
+        if (!this.scene.textures.get('main').has('balloon-text')) {
+            showPetBalloon(penguin, text, { ms: 6000 })
+
             return
         }
 
