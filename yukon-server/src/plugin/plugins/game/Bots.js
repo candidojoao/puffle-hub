@@ -2,7 +2,7 @@
 // usando o segredo; o servidor chama o Hub e devolve só o necessário (status, tokens de uso único).
 import GamePlugin from '@plugin/GamePlugin'
 
-import { HubClient, AdoptError, botProviders, validateBot, parseBotMessage } from '@utils/petBots'
+import { HubClient, AdoptError, botProviders, validateBot, validateHat, parseBotMessage } from '@utils/petBots'
 import { hasProps, isNumber } from '@utils/validation'
 
 
@@ -20,6 +20,7 @@ export default class Bots extends GamePlugin {
             'bot_action': this.botAction,
             'bot_get': this.botGet,
             'bot_update': this.botUpdate,
+            'bot_hat': this.botHat,
             'bot_metrics': this.botMetrics,
             'bot_retire': this.botRetire,
             'join_server': this.syncBots,
@@ -181,7 +182,7 @@ export default class Bots extends GamePlugin {
             const row = await this.db.petBots.findOne({ where: { petId: args.petId } })
 
             user.send('bot_get', row
-                ? { petId: args.petId, provider: row.provider, role: row.role, workdir: row.workdir, config: row.config }
+                ? { petId: args.petId, provider: row.provider, role: row.role, workdir: row.workdir, config: row.config, hat: row.hat }
                 : { petId: args.petId, error: 'Este puffle não tem bot.' })
         })
     }
@@ -225,6 +226,24 @@ export default class Bots extends GamePlugin {
             await this.hub.json('POST', `/bots/${args.petId}/stop`, {})
 
             user.send('bot_update', { petId: args.petId, ok: true, name: pet.name, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
+        })
+    }
+
+    // F6: chapéu do puffle (lista fechada; é só visual, não passa pelo Hub)
+    botHat(args, user) {
+        if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        const v = validateHat(args.hat)
+
+        if (v.error) return user.send('bot_hat', { petId: args.petId, error: v.error })
+
+        return this.safe(user, 'bot_hat', async () => {
+            const row = await this.db.petBots.findOne({ where: { petId: args.petId } })
+
+            if (!row) return user.send('bot_hat', { petId: args.petId, error: 'Este puffle não tem bot.' })
+
+            await row.update({ hat: v.hat })
+            user.send('bot_hat', { petId: args.petId, ok: true, hat: v.hat })
         })
     }
 

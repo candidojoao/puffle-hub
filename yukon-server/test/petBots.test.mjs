@@ -126,3 +126,10 @@ test('HubClient.json: devolve o corpo, aceita timeout próprio e erro vira Adopt
     hubMode = 'recusa'
     await assert.rejects(hub().json('POST', '/bots', {}), /recusou o bot: nome já usado/)
 })
+
+test('chapéu do puffle: só aceita a lista fechada (ou vazio = sem chapéu)', async () => {
+    const { validateHat, botHats } = await import('../src/utils/petBots.js')
+    for (const hat of botHats) assert.deepEqual(validateHat(hat), { hat })
+    for (const vazio of [null, undefined, '']) assert.deepEqual(validateHat(vazio), { hat: null })
+    for (const ruim of ['<script>', 'Cartola', 42, {}, ['coroa'], 'a'.repeat(50)]) assert.ok(validateHat(ruim).error, String(ruim))
+})

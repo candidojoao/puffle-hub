@@ -2,6 +2,7 @@
 import Plugin from '../Plugin'
 
 import showPetBalloon, { setPetLabel } from '@engine/hubui/PetBalloon'
+import setPetHat from '@engine/hubui/PetHat'
 import connectHubEvents from '@engine/hubui/HubEvents'
 import { captureKeyboard } from '@engine/hubui/ui'
 
@@ -16,6 +17,7 @@ export default class Bots extends Plugin {
             'bot_retire': this.botRetire,
             'hub_events': this.hubEvents,
             'bot_get': this.botInfo,
+            'bot_hat': this.botHat,
             'load_player': this.requestEvents
         }
 
@@ -53,14 +55,15 @@ export default class Bots extends Plugin {
         if (!room || !room.pets) return
 
         for (const pet of Object.values(room.pets)) {
-            if (!pet.active || pet.phLabel) continue
+            if (!pet.active) continue
 
             const info = this.network.botInfo[pet.id]
 
             if (info) {
                 const names = { 'claude-code': 'Claude Code', codex: 'Codex', grok: 'Grok' }
                 const role = info.role.length > 18 ? info.role.slice(0, 17) + '…' : info.role
-                setPetLabel(pet, `${names[info.provider] || info.provider} · ${role}`)
+                if (!pet.phLabel) setPetLabel(pet, `${names[info.provider] || info.provider} · ${role}`)
+                if ((pet.phHatName || null) !== (info.hat || null)) setPetHat(pet, info.hat || null)
             } else if (!this.asked.has(pet.id)) {
                 this.asked.add(pet.id)
                 this.network.send('bot_get', { petId: pet.id })
@@ -71,9 +74,22 @@ export default class Bots extends Plugin {
     botInfo(args) {
         if (args.error) return
 
-        this.network.botInfo[args.petId] = { provider: args.provider, role: args.role }
+        this.network.botInfo[args.petId] = { provider: args.provider, role: args.role, hat: args.hat || null }
         const pet = this.world.room && this.world.room.pets ? this.world.room.pets[args.petId] : null
         if (pet && pet.phLabel) { pet.phLabel.destroy(); pet.phLabel = null } // papel/provedor mudou: redesenha
+    }
+
+    botHat(args) {
+        if (args.error) {
+            this.interface.prompt.showError(args.error)
+            return
+        }
+
+        const info = this.network.botInfo[args.petId]
+        if (info) info.hat = args.hat || null
+
+        const pet = this.world.room && this.world.room.pets ? this.world.room.pets[args.petId] : null
+        if (pet) setPetHat(pet, args.hat || null)
     }
 
     // F6: puffle aposentado: sai da sala e da lista do jogador; painéis HTML abertos (terminal, configuração) são fechados
@@ -88,6 +104,7 @@ export default class Bots extends Plugin {
             if (pet.phBalloon) pet.phBalloon.destroy()
             if (pet.phStatus) pet.phStatus.destroy()
             if (pet.phLabel) pet.phLabel.destroy()
+            if (pet.phHat) pet.phHat.destroy()
             if (pet.petCard && pet.petCard.pet === pet) pet.petCard.close()
 
             // para o que pode estar pendente (caminhada, temporizador de movimento) para não tocar animação de um puffle já destruído

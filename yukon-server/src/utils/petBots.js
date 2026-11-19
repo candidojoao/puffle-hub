@@ -4,6 +4,16 @@ export const botProviders = ['claude-code', 'codex', 'grok']
 
 export class AdoptError extends Error {}
 
+/** Chapéus que o cliente sabe desenhar (lista fechada: o valor vai para o banco e para o cliente). */
+export const botHats = ['cartola', 'bone', 'coroa', 'capacete', 'festa', 'pirata']
+
+/** Retorna { hat } (string da lista ou null = sem chapéu) ou { error }. */
+export function validateHat(hat) {
+    if (hat === null || hat === undefined || hat === '') return { hat: null }
+    if (typeof hat !== 'string' || !botHats.includes(hat)) return { error: 'Chapéu inválido.' }
+    return { hat }
+}
+
 /** Valida e normaliza o bot vindo do cliente. Retorna { bot } ou { error } (mensagem para o usuário). */
 export function validateBot(bot) {
     if (!bot || typeof bot !== 'object' || Array.isArray(bot)) return { error: 'Escolha qual bot este puffle será.' }

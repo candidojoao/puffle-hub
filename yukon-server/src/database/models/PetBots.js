@@ -44,6 +44,11 @@ export default class PetBots extends BaseModel {
                     type: DataTypes.STRING(40),
                     allowNull: true,
                     defaultValue: null
+                },
+                hat: {
+                    type: DataTypes.STRING(20),
+                    allowNull: true,
+                    defaultValue: null
                 }
             },
             { sequelize, timestamps: true, tableName: 'pet_bots' }

@@ -14,3 +14,6 @@ CREATE TABLE IF NOT EXISTS `pet_bots` (
   PRIMARY KEY (`petId`),
   CONSTRAINT `pet_bots_ibfk_1` FOREIGN KEY (`petId`) REFERENCES `pets` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='puffle-hub: bot de cada puffle';
+
+-- Chapéu do puffle (F6): desenhado em código no cliente (sem arte do jogo). Aplicar uma vez:
+ALTER TABLE `pet_bots` ADD COLUMN IF NOT EXISTS `hat` varchar(20) DEFAULT NULL;

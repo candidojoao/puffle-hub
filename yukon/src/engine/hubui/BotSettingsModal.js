@@ -1,5 +1,6 @@
 // puffle-hub: configuração do bot de um puffle (F6): trocar provedor, papel e diretório sem readotar.
 import { el, overlay } from './ui'
+import { HATS } from './PetHat'
 
 const LABELS = { 'claude-code': 'Claude Code', codex: 'Codex', grok: 'Grok bot' }
 
@@ -8,6 +9,8 @@ export default function openBotSettings(game, { petId, name, network }) {
     const provider = el('select', { style: 'width:100%;padding:7px;border-radius:7px;border:2px solid #4aa3ff' },
         ...Object.entries(LABELS).map(([value, label]) => el('option', { value }, label)))
     const nameInput = el('input', { maxlength: '12', value: name })
+    const hat = el('select', { style: 'width:100%;padding:7px;border-radius:7px;border:2px solid #4aa3ff' },
+        el('option', { value: '' }, 'Sem chapéu'), ...Object.entries(HATS).map(([value, label]) => el('option', { value }, label)))
     const role = el('input', { maxlength: '120' })
     const workdir = el('input', { maxlength: '500', placeholder: '/home/usuario/meu-projeto' })
     const msg = el('div', { class: 'ph-msg' }, 'Carregando…')
@@ -29,6 +32,7 @@ export default function openBotSettings(game, { petId, name, network }) {
         el('h2', {}, `Bot de ${name}`),
         el('p', { class: 'ph-sub' }, 'Ao salvar, a sessão atual é encerrada e a próxima mensagem abre uma nova com esta configuração.'),
         el('label', {}, 'Nome do puffle (até 12 letras)'), nameInput,
+        el('label', {}, 'Chapéu (vale na hora)'), hat,
         el('label', {}, 'Provedor'), provider,
         el('label', {}, 'Papel'), role,
         el('label', {}, 'Diretório de trabalho'), workdir,
@@ -45,9 +49,12 @@ export default function openBotSettings(game, { petId, name, network }) {
         provider.value = args.provider
         role.value = args.role || ''
         workdir.value = args.workdir || ''
+        hat.value = args.hat || ''
         msg.textContent = ''
     })
     network.send('bot_get', { petId })
+
+    hat.addEventListener('change', () => network.send('bot_hat', { petId, hat: hat.value || null }))
 
     function save() {
         const bot = { provider: provider.value, role: role.value.trim() }
