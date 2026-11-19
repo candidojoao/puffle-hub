@@ -4,6 +4,7 @@ import { Animation, Button, SimpleButton } from '@components/components'
 import TextInput from '@engine/interface/text/TextInput'
 
 import Checks from './checks/Checks'
+import translateTexts from '@engine/hubui/ptbr' // puffle-hub
 import WaitPrompt from './prompts/WaitPrompt'
 import SavePrompt from './prompts/SavePrompt'
 
@@ -175,6 +176,8 @@ export default class Login extends BaseScene {
                 child.x = 600
             }
         }
+
+        translateTexts(this)
 
         // Todo: change to depth component
         this.waitPrompt.depth = 1

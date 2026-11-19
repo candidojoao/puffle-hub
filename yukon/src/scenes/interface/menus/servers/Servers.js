@@ -1,6 +1,7 @@
 import BaseScene from '@scenes/base/BaseScene'
 
 import Server from './server/Server'
+import translateTexts from '@engine/hubui/ptbr' // puffle-hub
 
 
 /* START OF COMPILED CODE */
@@ -67,6 +68,7 @@ export default class Servers extends BaseScene {
 
     create(data) {
         this._create()
+        translateTexts(this)
 
         // puffle-hub: ícones da legenda convertidos com tamanho de botão -> 44x44
         for (const child of this.children.list) {
