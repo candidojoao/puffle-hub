@@ -1,0 +1,46 @@
+// puffle-hub: configuração do bot de um puffle (F6): trocar provedor, papel e diretório sem readotar.
+import { el, overlay } from './ui'
+
+const LABELS = { 'claude-code': 'Claude Code', codex: 'Codex', grok: 'Grok bot' }
+
+export default function openBotSettings(game, { petId, name, network }) {
+    let close = () => {}
+    const provider = el('select', { style: 'width:100%;padding:7px;border-radius:7px;border:2px solid #4aa3ff' },
+        ...Object.entries(LABELS).map(([value, label]) => el('option', { value }, label)))
+    const role = el('input', { maxlength: '120' })
+    const workdir = el('input', { maxlength: '500', placeholder: '/home/usuario/meu-projeto' })
+    const msg = el('div', { class: 'ph-msg' }, 'Carregando…')
+
+    const card = el('div', { class: 'ph-card' },
+        el('h2', {}, `Bot de ${name}`),
+        el('p', { class: 'ph-sub' }, 'Ao salvar, a sessão atual é encerrada e a próxima mensagem abre uma nova com esta configuração.'),
+        el('label', {}, 'Provedor'), provider,
+        el('label', {}, 'Papel'), role,
+        el('label', {}, 'Diretório de trabalho'), workdir,
+        msg,
+        el('div', { class: 'ph-row' },
+            el('button', { class: 'ph-btn', onclick: () => close() }, 'Cancelar'),
+            el('button', { class: 'ph-btn pri', onclick: () => save() }, 'Salvar')))
+
+    close = overlay(game, card)
+
+    network.events.once('bot_get', args => {
+        if (args.error) { msg.textContent = args.error; return }
+        provider.value = args.provider
+        role.value = args.role || ''
+        workdir.value = args.workdir || ''
+        msg.textContent = ''
+    })
+    network.send('bot_get', { petId })
+
+    function save() {
+        const bot = { provider: provider.value, role: role.value.trim() }
+        if (provider.value !== 'grok') bot.workdir = workdir.value.trim()
+        msg.textContent = 'Salvando…'
+        network.events.once('bot_update', args => {
+            if (args.error) { msg.textContent = args.error; return }
+            close()
+        })
+        network.send('bot_update', { petId, bot })
+    }
+}

@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 
 import { el, overlay } from './ui'
+import openBotSettings from './BotSettingsModal'
 
 
 /**
@@ -21,6 +22,7 @@ export default function openTerminal(game, { title, url, token, onClose, petId, 
     if (petId && network) {
         const act = action => () => network.send('bot_action', { petId, action })
         actions.push(
+            el('button', { class: 'ph-btn small', onclick: () => openBotSettings(game, { petId, name: title.replace(/\s*<\/>\s*$/, ''), network }) }, 'Configurar'),
             el('button', { class: 'ph-btn small', onclick: act('restart') }, 'Reiniciar'),
             el('button', { class: 'ph-btn small', onclick: act('stop') }, 'Parar'))
     }

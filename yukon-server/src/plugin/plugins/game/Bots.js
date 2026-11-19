@@ -2,7 +2,7 @@
 // usando o segredo; o servidor chama o Hub e devolve só o necessário (status, tokens de uso único).
 import GamePlugin from '@plugin/GamePlugin'
 
-import { HubClient, AdoptError, botProviders } from '@utils/petBots'
+import { HubClient, AdoptError, botProviders, validateBot } from '@utils/petBots'
 import { hasProps, isNumber } from '@utils/validation'
 
 
@@ -18,6 +18,8 @@ export default class Bots extends GamePlugin {
             'send_message': this.botChat,
             'hub_events': this.hubEvents,
             'bot_action': this.botAction,
+            'bot_get': this.botGet,
+            'bot_update': this.botUpdate,
             'join_server': this.syncBots,
             'provider_key': this.providerKey,
             'bot_terminal': this.botTerminal
@@ -155,6 +157,41 @@ export default class Bots extends GamePlugin {
             const { token } = await this.hub.json('POST', '/sessions/*/token', {})
 
             user.send('hub_events', { token, url: `${this.wsBase}/events` })
+        })
+    }
+
+    // F6: dados do bot do puffle (para o formulário de configuração)
+    botGet(args, user) {
+        if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        return this.safe(user, 'bot_get', async () => {
+            const row = await this.db.petBots.findOne({ where: { petId: args.petId } })
+
+            user.send('bot_get', row
+                ? { petId: args.petId, provider: row.provider, role: row.role, workdir: row.workdir, config: row.config }
+                : { petId: args.petId, error: 'Este puffle não tem bot.' })
+        })
+    }
+
+    // F6: trocar provedor/papel/diretório sem readotar. Banco primeiro (fonte da verdade), depois o Hub; a sessão atual é
+    // encerrada para a próxima mensagem abrir uma já com a nova configuração.
+    botUpdate(args, user) {
+        if (!hasProps(args, 'petId', 'bot') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        const v = validateBot(args.bot)
+
+        if (v.error) return user.send('bot_update', { petId: args.petId, error: v.error })
+
+        return this.safe(user, 'bot_update', async () => {
+            await this.ensureBot(user, args.petId)
+            await this.db.petBots.update(
+                { provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir, config: v.bot.config },
+                { where: { petId: args.petId } }
+            )
+            await this.hub.json('PATCH', `/bots/${args.petId}`, v.bot)
+            await this.hub.json('POST', `/bots/${args.petId}/stop`, {})
+
+            user.send('bot_update', { petId: args.petId, ok: true, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
         })
     }
 
