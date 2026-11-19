@@ -183,6 +183,13 @@ export function startPty(bot, _size, launch = {}) {
 
 export function healthCheck() {
     // Sem chamada de rede: o teste real da chave (F1) é uma ação explícita do usuário.
-    const ok = hasApiKey('grok')
-    return Promise.resolve({ ok, detail: ok ? 'chave de API configurada' : 'sem chave de API da xAI' })
+    const key = getApiKey('grok')
+    if (!key) return Promise.resolve({ ok: false, detail: 'sem chave de API da xAI' })
+
+    // As chaves da xAI começam com "xai-" e são longas. Um valor curto/diferente costuma ser o ID da chave ou um trecho cortado.
+    if (!key.startsWith('xai-') || key.length < 20) {
+        return Promise.resolve({ ok: false, detail: 'a chave salva não parece uma chave da xAI (deve começar com xai- e ser longa): copie a chave inteira em console.x.ai' })
+    }
+
+    return Promise.resolve({ ok: true, detail: 'chave de API configurada' })
 }

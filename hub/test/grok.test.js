@@ -171,3 +171,17 @@ test('Grok: o contexto vem do usage.prompt_tokens da API (stream_options.include
     assert.equal(m.contextPct, 12)
     config.xaiContextWindow = 256_000
 })
+
+test('Grok: o status avisa quando a chave salva não tem o formato da xAI (xai-… e longa)', async () => {
+    const put = body => fetch(`${base()}/connections/grok`, { method: 'PUT', headers: auth, body: JSON.stringify(body) })
+    const test = async () => (await fetch(`${base()}/connections/grok/test`, { method: 'POST', headers: auth, body: '{}' })).json()
+
+    await put({ apiKey: 'm5cnABCDEFGH' }) // 12 caracteres, sem xai-
+    const bad = await test()
+    assert.equal(bad.ok, false, JSON.stringify(bad))
+    assert.match(bad.detail, /não parece uma chave da xAI/)
+
+    await put({ apiKey: KEY })
+    const good = await test()
+    assert.equal(good.ok, true, JSON.stringify(good))
+})
