@@ -12,6 +12,56 @@ const PT = {
     'Amount of penguins online': 'Pinguins online',
     'Buddies online': 'Amigos online',
     'YOUR SUGGESTED SERVERS': 'SERVIDORES SUGERIDOS',
+    'All Items': 'Todos os itens',
+    'Awards': 'Prêmios',
+    'Backgrounds': 'Planos de fundo',
+    'Become a Secret Agent': 'Torne-se um agente secreto',
+    'Body Items': 'Corpo',
+    'Face Items': 'Rosto',
+    'Feet Items': 'Pés',
+    'Hand Items': 'Mãos',
+    'Head Items': 'Cabeça',
+    'Neck Items': 'Pescoço',
+    'Other Items': 'Outros',
+    'Colors': 'Cores',
+    'Pins/Flags': 'Broches/Bandeiras',
+    'Postcards': 'Cartões-postais',
+    'Featured Postcards': 'Cartões em destaque',
+    'Buy and send\npostcards for': 'Compre e envie\ncartões-postais por',
+    'CLICK A TITLE ON THE LEFT TO\nCHOOSE A MISSION': 'ESCOLHA UMA MISSÃO\nNA LISTA À ESQUERDA',
+    'CURRENT': 'ATUAL',
+    'TRAINING': 'TREINAMENTO',
+    'launch mission': 'iniciar missão',
+    "Don't Save\nPassword": 'Não salvar\na senha',
+    'Save Password': 'Salvar senha',
+    'WAIT!\nDo other people use this\ncomputer?': 'ESPERE!\nOutras pessoas usam\neste computador?',
+    'Forget my penguin': 'Esquecer meu pinguim',
+    'Login as a different penguin': 'Entrar com outro pinguim',
+    'Manage Account': 'Gerenciar conta',
+    'Learn More': 'Saiba mais',
+    'ENERGY': 'ENERGIA',
+    'HEALTH': 'SAÚDE',
+    'REST': 'DESCANSO',
+    'INFO': 'INFO',
+    'MODERATOR ONLINE': 'MODERADOR ONLINE',
+    'Music List': 'Lista de músicas',
+    'Mute Music': 'Silenciar música',
+    'Open Igloos': 'Iglus abertos',
+    'Please click a player to Ignore or\nReport the player to a moderator.': 'Clique em um jogador para ignorar ou\ndenunciar a um moderador.',
+    'SETTINGS': 'CONFIGURAÇÕES',
+    'Send to:': 'Enviar para:',
+    'Teleport': 'Teleportar',
+    'Visit HQ': 'Visitar o QG',
+    'Yes': 'Sim',
+    'No': 'Não',
+    'Ok': 'Ok',
+    'YOUR COINS:': 'SUAS MOEDAS:',
+    'Your Coins: 000000': 'Suas moedas: 000000',
+    'Your Friends': 'Seus amigos',
+    'You Have No\nMessages': 'Você não tem\nmensagens',
+    'You have found a party hat.\nWould you like to pick it up?': 'Você encontrou um chapéu de festa.\nQuer pegá-lo?',
+    "You're on Server Name": 'Você está no servidor',
+    'Your penguin is 0 days old': 'Seu pinguim tem 0 dias',
     'Okay': 'Ok',
     'Remember me on this computer': 'Lembrar de mim neste computador',
     'Remember my password': 'Lembrar minha senha'
@@ -24,4 +74,20 @@ export default function translateTexts(root) {
         if (typeof child.text === 'string' && PT[child.text]) child.setText(PT[child.text])
         if (child.list) translateTexts(child) // containers (ex.: o grupo de "lembrar de mim")
     }
+}
+
+/** Instala a tradução em TODOS os textos do Phaser (setText), para cobrir cenas, painéis e contêineres sem tocar em cada um. */
+export function installTextTranslation() {
+    const proto = Phaser.GameObjects.Text.prototype
+
+    if (proto.__phPtbr) return
+
+    const original = proto.setText
+
+    proto.setText = function (value) {
+        const key = Array.isArray(value) ? null : String(value)
+
+        return original.call(this, key !== null && Object.prototype.hasOwnProperty.call(PT, key) ? PT[key] : value)
+    }
+    proto.__phPtbr = true
 }
