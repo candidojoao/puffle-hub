@@ -1,16 +1,27 @@
 import { EventEmitter } from 'node:events'
 import { config } from './config.js'
 import * as claude from './adapters/claude-code.js'
+import { shorten } from './adapters/claude-code.js'
+import { TurnQueue } from './turns.js'
 
 const defaultAdapters = { 'claude-code': claude }
+const bracketedPaste = text => `\x1b[200~${text}\x1b[201~`
 
-/** Uma sessão pty por bot (petId), criada sob demanda. Emite: output, status, reply. */
+/**
+ * Uma sessão interativa (pty) por bot, criada sob demanda (D1). Tudo que chega ao bot é injetado
+ * no pty pela fila de turnos; a resposta chega por hook (nunca lendo a tela).
+ * Emite: output {petId, chunk} · status {petId, status} · reply {petId, short, full, origin} ·
+ *        hook {petId, ...payload} · turn_timeout {petId, origin} · hook_drop {petId, promptId, reason}.
+ */
 export class SessionManager extends EventEmitter {
     constructor(registry) {
         super()
         this.registry = registry
         this.adapters = { ...defaultAdapters } // instância própria: testes podem trocar por um adapter falso
         this.sessions = new Map() // petId -> { pty, scrollback }
+        this.queues = new Map() // petId -> TurnQueue
+        this.queueOptions = {} // testes podem injetar timers/timeouts
+        this.launchOptions = () => ({}) // o Orchestrator preenche (settings, MCP, prompt, env)
     }
 
     setStatus(petId, status) {
@@ -20,9 +31,51 @@ export class SessionManager extends EventEmitter {
         this.emit('status', { petId: Number(petId), status })
     }
 
-    /** Evento de hook de um CLI (já autenticado pelo token do bot). A fila de turnos é ligada na etapa seguinte. */
+    queueFor(petId, adapter) {
+        petId = Number(petId)
+        let q = this.queues.get(petId)
+        if (q) return q
+        q = new TurnQueue({
+            turnTimeoutMs: config.turnTimeoutMs,
+            ackTimeoutMs: config.ackTimeoutMs,
+            readyTimeoutMs: config.readyTimeoutMs,
+            useUps: adapter.useUps !== false,
+            ...this.queueOptions
+        })
+        q.on('inject', entry => this.inject(petId, entry))
+        q.on('status', status => this.setStatus(petId, status))
+        q.on('reply', r => this.emit('reply', { petId, short: shorten(r.full), full: r.full, origin: r.origin }))
+        q.on('timeout', entry => this.emit('turn_timeout', { petId, origin: entry.origin }))
+        q.on('drop', d => this.emit('hook_drop', { petId, ...d }))
+        this.queues.set(petId, q)
+        return q
+    }
+
+    /** Escreve a mensagem no pty: bracketed paste e, depois de um pequeno atraso, o Enter separado. */
+    inject(petId, entry) {
+        const session = this.sessions.get(petId)
+        if (!session) return
+        session.pty.write(bracketedPaste(entry.text))
+        setTimeout(() => {
+            if (this.sessions.get(petId) !== session) return
+            session.pty.write('\r')
+            const q = this.queues.get(petId)
+            if (q && !q.useUps) q.confirmInjected(entry)
+        }, config.injectEnterDelayMs).unref()
+    }
+
+    /** Evento de hook de um CLI (já autenticado pelo token do bot). */
     hook(petId, payload) {
-        this.emit('hook', { petId: Number(petId), ...payload })
+        petId = Number(petId)
+        this.emit('hook', { petId, ...payload })
+        const q = this.queues.get(petId)
+        if (!q) return
+        switch (payload?.event) {
+            case 'SessionStart': return q.onReady()
+            case 'UserPromptSubmit': return q.onPromptSubmit(payload.prompt_id ?? null, payload.prompt ?? '')
+            case 'Stop': return q.onStop(payload.prompt_id ?? null, payload.last_assistant_message ?? '')
+            case 'codex-notify': return q.onStop(null, payload.last_assistant_message ?? '')
+        }
     }
 
     has(petId) {
@@ -33,20 +86,21 @@ export class SessionManager extends EventEmitter {
     start(petId, size) {
         petId = Number(petId)
         const bot = this.registry.get(petId)
-        if (!bot) throw new Error('bot não encontrado')
+        if (!bot) throw Object.assign(new Error('bot não encontrado'), { status: 404 })
         const adapter = this.adapters[bot.provider]
         if (!adapter) throw Object.assign(new Error(`provedor ${bot.provider} ainda não implementado`), { status: 501 })
         if (this.sessions.has(petId)) return this.sessions.get(petId)
 
+        const queue = this.queueFor(petId, adapter)
         const session = { pty: null, scrollback: '' }
         try {
-            session.pty = adapter.startPty(bot, size)
+            session.pty = adapter.startPty(bot, size, this.launchOptions(bot))
         } catch (error) {
             this.setStatus(petId, 'error')
             throw error
         }
         this.sessions.set(petId, session)
-        this.setStatus(petId, 'idle')
+        queue.attach()
 
         session.pty.onData(chunk => {
             session.scrollback += chunk
@@ -56,14 +110,16 @@ export class SessionManager extends EventEmitter {
             this.emit('output', { petId, chunk })
         })
         session.pty.onExit(() => {
+            if (this.sessions.get(petId) !== session) return // já substituída (restart)
             this.sessions.delete(petId)
-            this.setStatus(petId, 'stopped')
+            queue.onExit('sessão do bot encerrada')
         })
         return session
     }
 
     write(petId, data) {
         this.sessions.get(Number(petId))?.pty.write(data)
+        if (typeof data === 'string' && data.includes('\r')) this.queues.get(Number(petId))?.onUserEnter()
     }
 
     resize(petId, cols, rows) {
@@ -80,8 +136,13 @@ export class SessionManager extends EventEmitter {
     }
 
     restart(petId, size) {
-        this.stop(petId)
-        this.sessions.delete(Number(petId))
+        petId = Number(petId)
+        const old = this.sessions.get(petId)
+        if (old) {
+            this.sessions.delete(petId)
+            this.queues.get(petId)?.onExit('sessão reiniciada')
+            try { old.pty.kill('SIGTERM') } catch {}
+        }
         return this.start(petId, size)
     }
 
@@ -89,7 +150,10 @@ export class SessionManager extends EventEmitter {
         return this.sessions.get(Number(petId))?.scrollback ?? ''
     }
 
-    /** Mensagem do chat @: modo headless, em paralelo ao pty (decisão #2). */
+    /**
+     * Mensagem do chat @ ou de outro bot. Padrão (D1): enfileira e injeta na sessão interativa; resolve
+     * com a resposta capturada pelo hook. Com HEADLESS_FALLBACK=1 usa o modo headless (`claude -p`).
+     */
     async message(petId, text, opts = {}) {
         petId = Number(petId)
         const bot = this.registry.get(petId)
@@ -98,12 +162,23 @@ export class SessionManager extends EventEmitter {
         if (!adapter) throw Object.assign(new Error(`provedor ${bot.provider} ainda não implementado`), { status: 501 })
         if (typeof text !== 'string' || !text.trim()) throw Object.assign(new Error('mensagem vazia'), { status: 400 })
         if (text.length > config.maxMessage) throw Object.assign(new Error('mensagem acima do limite'), { status: 413 })
-        if (bot.status === 'working') throw Object.assign(new Error('bot ocupado'), { status: 409 })
 
+        if (!config.headlessFallback) {
+            this.start(petId) // sob demanda; a fila espera o SessionStart (CLI pronto)
+            try {
+                const r = await this.queues.get(petId).enqueue(text, { origin: opts.origin || 'chat' })
+                return { short: shorten(r.full), full: r.full }
+            } catch (error) {
+                error.status ??= /demorou/.test(error.message) ? 504 : 503
+                throw error
+            }
+        }
+
+        if (bot.status === 'working') throw Object.assign(new Error('bot ocupado'), { status: 409 })
         this.setStatus(petId, 'working')
         try {
             const reply = await adapter.runHeadless(bot, text, opts)
-            this.emit('reply', { petId, ...reply })
+            this.emit('reply', { petId, ...reply, origin: opts.origin || 'chat' })
             this.setStatus(petId, this.has(petId) ? 'idle' : 'stopped')
             return reply
         } catch (error) {

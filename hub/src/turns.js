@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events'
 
+const NOT_READY = 'o CLI do bot não ficou pronto (há onboarding ou confirmação de pasta pendente no terminal?)'
+
 /**
  * Fila FIFO + turnos de UM bot (D1). Módulo puro: não conhece pty nem rede.
  *
@@ -16,12 +18,15 @@ export class TurnQueue extends EventEmitter {
     constructor({
         turnTimeoutMs = 600_000,
         ackTimeoutMs = 30_000,
+        readyTimeoutMs = 60_000,
         maxQueue = 50,
         useUps = true,
         timers = { set: setTimeout, clear: clearTimeout }
     } = {}) {
         super()
-        Object.assign(this, { turnTimeoutMs, ackTimeoutMs, maxQueue, useUps, timers })
+        Object.assign(this, { turnTimeoutMs, ackTimeoutMs, readyTimeoutMs, maxQueue, useUps, timers })
+        this.readyTimer = null
+        this.notReadyInTime = false
         this.alive = false
         this.ready = false
         this.status = 'stopped'
@@ -37,16 +42,40 @@ export class TurnQueue extends EventEmitter {
         this.alive = true
         this.ready = false
         this.sticky = null
+        this.notReadyInTime = false
+        this.clearReadyTimer()
+        this.readyTimer = this.timers.set(() => this.readyTimedOut(), this.readyTimeoutMs)
         this.setStatus('idle')
+    }
+
+    /** O CLI não sinalizou "pronto" a tempo (onboarding/confiança de pasta pendentes no terminal). */
+    readyTimedOut() {
+        this.readyTimer = null
+        if (!this.alive || this.ready) return
+        this.notReadyInTime = true
+        const err = new Error(NOT_READY)
+        for (const e of this.queue.splice(0)) e.reject?.(err)
+        this.sticky = 'error'
+        this.recompute()
+    }
+
+    clearReadyTimer() {
+        if (this.readyTimer) this.timers.clear(this.readyTimer)
+        this.readyTimer = null
     }
 
     onReady() {
         if (!this.alive) return
+        this.clearReadyTimer()
+        this.notReadyInTime = false
+        if (this.sticky === 'error' && !this.awaiting) this.sticky = null
         this.ready = true
+        this.recompute()
         this.dispatch()
     }
 
     onExit(reason = 'sessão encerrada') {
+        this.clearReadyTimer()
         this.alive = false
         this.ready = false
         const err = new Error(reason)
@@ -61,6 +90,7 @@ export class TurnQueue extends EventEmitter {
     /** Enfileira uma mensagem (texto já com prefixo). Resolve com { full, promptId, origin } no fim do turno. */
     enqueue(text, { origin = 'chat' } = {}) {
         if (!this.alive) return Promise.reject(new Error('sessão do bot não está ativa'))
+        if (!this.ready && this.notReadyInTime) return Promise.reject(new Error(NOT_READY))
         if (this.queue.length >= this.maxQueue) return Promise.reject(new Error('fila do bot cheia'))
         return new Promise((resolve, reject) => {
             this.queue.push({ id: ++this.seq, text, origin, state: 'queued', promptId: null, resolve, reject, timer: null })

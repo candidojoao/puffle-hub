@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { config } from './config.js'
+import { writeBotSettings, ptyEnv } from './launch.js'
 
 const SERVER = 'puffle-hub'
 export const TOOL_NAMES = ['listar_bots', 'enviar_para_bot', 'ler_saida'].map(t => `mcp__${SERVER}__${t}`)
@@ -18,6 +19,26 @@ export class Orchestrator extends EventEmitter {
         this.sessions = sessions
         this.tasks = tasks
         this.botTask = new Map() // petId -> tarefa em que o bot está atuando
+        sessions.launchOptions = bot => this.launchOptions(bot)
+    }
+
+    /** Opções do spawn interativo (D1): hooks, MCP do Hub, identidade e ambiente SEM segredos. */
+    launchOptions(bot) {
+        return {
+            settingsPath: writeBotSettings(bot),
+            mcpConfigPath: this.mcpConfigPath(bot),
+            systemPrompt: this.systemPrompt(bot),
+            env: ptyEnv(bot)
+        }
+    }
+
+    /** Prefixos das mensagens injetadas (D1). O fallback headless mantém o formato antigo. */
+    chatText(text) {
+        return config.headlessFallback ? text : `[chat] ${text}`
+    }
+
+    botText(from, text) {
+        return config.headlessFallback ? `[Mensagem de ${from.name} (${from.role})] ${text}` : `[${from.name} → você] ${text}`
     }
 
     /** Arquivo de config MCP por bot (0600): o token fica fora do argv e do `ps`. */
@@ -43,6 +64,8 @@ export class Orchestrator extends EventEmitter {
             'Você vive num iglu do Puffle Hub com outros puffles-agentes.',
             'Use a ferramenta listar_bots para ver os outros e enviar_para_bot para pedir algo a um deles;',
             'ler_saida mostra o terminal de outro bot. Só fale com outros bots quando o pedido atual exigir.',
+            'Mensagens que chegam ao seu terminal vêm prefixadas: "[chat] …" é o usuário falando pelo chat do jogo;',
+            '"[Nome → você] …" é outro puffle falando com você. Responda normalmente: a sua resposta final volta sozinha a quem perguntou.',
             'Responda em português, de forma objetiva; a primeira frase da resposta vira o balão de fala.'
         ].join(' ')
     }
@@ -58,7 +81,7 @@ export class Orchestrator extends EventEmitter {
         const task = this.tasks.create(bot.petId)
         this.botTask.set(bot.petId, task)
         try {
-            return await this.sessions.message(bot.petId, text, this.runOptions(bot))
+            return await this.sessions.message(bot.petId, this.chatText(text), { ...this.runOptions(bot), origin: 'chat' })
         } finally {
             this.tasks.end(task)
             this.botTask.delete(bot.petId)
@@ -82,8 +105,8 @@ export class Orchestrator extends EventEmitter {
         try {
             const reply = await this.sessions.message(
                 target.petId,
-                `[Mensagem de ${caller.name} (${caller.role})] ${text}`,
-                this.runOptions(target)
+                this.botText(caller, text),
+                { ...this.runOptions(target), origin: `bot:${caller.name}` }
             )
             this.emit('talk', { taskId: task.id, de: target.petId, para: caller.petId, texto: reply.full, tipo: 'resposta' })
             return reply.full

@@ -17,6 +17,7 @@ export const config = {
     // Sessão interativa (D1)
     turnTimeoutMs: Number(env.TURN_TIMEOUT_MS || 600000),
     ackTimeoutMs: Number(env.ACK_TIMEOUT_MS || 30000),
+    readyTimeoutMs: Number(env.READY_TIMEOUT_MS || 60000),
     injectEnterDelayMs: Number(env.INJECT_ENTER_DELAY_MS || 300),
     headlessFallback: env.HEADLESS_FALLBACK === '1' || env.HEADLESS_FALLBACK === 'true',
     tokenTtlMs: 60_000,

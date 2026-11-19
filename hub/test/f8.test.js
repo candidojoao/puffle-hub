@@ -29,6 +29,7 @@ const text = result => result.content[0].text
 
 before(async () => {
     config.secret = SECRET
+    config.headlessFallback = true // estes testes cobrem o caminho de fallback (headless) com adapter falso
     config.port = 18070 + Math.floor(Math.random() * 500)
     hub = createHub()
     await hub.listen()

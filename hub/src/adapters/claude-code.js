@@ -7,14 +7,29 @@ export const kind = 'pty'
 
 const MCP_TOOLS = ['listar_bots', 'enviar_para_bot', 'ler_saida'].map(t => `mcp__puffle-hub__${t}`)
 
+export const useUps = true // o Claude Code emite UserPromptSubmit/Stop com prompt_id
+
+/** Argumentos do CLI interativo (D1). As flags variádicas vão por último. */
+export function ptyArgs(bot, launch = {}) {
+    const args = []
+    if (launch.settingsPath) args.push('--settings', launch.settingsPath)
+    if (bot.config?.model) args.push('--model', String(bot.config.model))
+    if (bot.config?.permissionMode) args.push('--permission-mode', String(bot.config.permissionMode))
+    if (launch.systemPrompt) args.push('--append-system-prompt', launch.systemPrompt)
+    if (launch.mcpConfigPath) {
+        args.push('--strict-mcp-config', '--mcp-config', launch.mcpConfigPath, '--allowedTools', ...MCP_TOOLS)
+    }
+    return args
+}
+
 /** Cria o pty interativo do Claude Code no workdir do bot. */
-export function startPty(bot, { cols = 100, rows = 30 } = {}) {
-    return pty.spawn(config.claudeBin, [], {
+export function startPty(bot, { cols = 100, rows = 30 } = {}, launch = {}) {
+    return pty.spawn(config.claudeBin, ptyArgs(bot, launch), {
         name: 'xterm-256color',
         cols,
         rows,
         cwd: bot.workdir || process.env.HOME,
-        env: { ...process.env, TERM: 'xterm-256color' }
+        env: launch.env ?? { ...process.env, TERM: 'xterm-256color' }
     })
 }
 

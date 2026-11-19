@@ -1,6 +1,9 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { WebSocket } from 'ws'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { config } from '../src/config.js'
 import { TokenStore, secretMatches } from '../src/auth.js'
 import { shorten } from '../src/adapters/claude-code.js'
@@ -14,7 +17,10 @@ const auth = { 'X-Hub-Secret': SECRET, 'Content-Type': 'application/json' }
 before(async () => {
     config.secret = SECRET
     config.port = 17070 + Math.floor(Math.random() * 500)
-    config.claudeBin = '/bin/sh' // pty de teste: um shell no lugar do CLI
+    // pty de teste: um shell no lugar do CLI (o wrapper ignora as flags que o Hub passa ao claude)
+    const wrapper = join(mkdtempSync(join(tmpdir(), 'fakecli-')), 'claude')
+    writeFileSync(wrapper, '#!/bin/sh\nexec /bin/sh\n', { mode: 0o755 })
+    config.claudeBin = wrapper
     hub = createHub()
     await hub.listen()
 })

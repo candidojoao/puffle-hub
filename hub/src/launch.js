@@ -23,6 +23,15 @@ export function hookEnv(bot) {
     }
 }
 
+/** Ambiente do pty do bot: herda o do Hub, mas SEM segredos (o bot roda comandos de shell). */
+export function ptyEnv(bot, extra = {}) {
+    const env = { ...process.env, TERM: 'xterm-256color' }
+    for (const key of Object.keys(env)) {
+        if (/^HUB_SECRET$/.test(key) || /(SECRET|API_KEY|TOKEN|PASSWORD)/i.test(key)) delete env[key]
+    }
+    return { ...env, ...hookEnv(bot), ...extra }
+}
+
 /** settings.json por bot (0600) com os hooks SessionStart, UserPromptSubmit e Stop. */
 export function writeBotSettings(bot) {
     const command = `"${process.execPath}" "${HOOK_SCRIPT}"` // caminhos absolutos e entre aspas (o repo tem espaço)
