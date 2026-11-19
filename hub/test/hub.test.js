@@ -72,6 +72,8 @@ test('registra bots e valida entrada', async () => {
 })
 
 test('provedor sem adapter retorna 501 ao iniciar', async () => {
+    // Todos os provedores agora têm adapter; simula um provedor ainda sem adapter removendo o do grok.
+    delete hub.sessions.adapters.grok
     await fetch(`${base()}/bots`, { method: 'POST', headers: auth, body: JSON.stringify({ petId: 9, provider: 'grok', role: 'r' }) })
     const r = await fetch(`${base()}/bots/9/start`, { method: 'POST', headers: auth })
     assert.equal(r.status, 501)

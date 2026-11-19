@@ -2,10 +2,11 @@ import { EventEmitter } from 'node:events'
 import { config } from './config.js'
 import * as claude from './adapters/claude-code.js'
 import * as codex from './adapters/codex.js'
+import * as grok from './adapters/grok.js'
 import { shorten } from './adapters/claude-code.js'
 import { TurnQueue } from './turns.js'
 
-const defaultAdapters = { 'claude-code': claude, codex }
+const defaultAdapters = { 'claude-code': claude, codex, grok }
 const bracketedPaste = text => `\x1b[200~${text}\x1b[201~`
 
 /**
@@ -114,6 +115,10 @@ export class SessionManager extends EventEmitter {
             }
             this.emit('output', { petId, chunk })
         })
+        // Terminais virtuais (REPL do Grok) avisam início/fim de turno direto, sem hook HTTP.
+        session.pty.onTurnStart?.(t => queue.onPromptSubmit(t.promptId, t.prompt))
+        session.pty.onTurnEnd?.(t => queue.onStop(t.promptId, t.message))
+        session.pty.onReady?.(() => queue.onReady())
         session.pty.onExit(() => {
             if (this.sessions.get(petId) !== session) return // já substituída (restart)
             this.sessions.delete(petId)

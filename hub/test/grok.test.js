@@ -1,0 +1,133 @@
+import { test, before, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { mkdtempSync, statSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { WebSocket } from 'ws'
+import { config } from '../src/config.js'
+import { createHub } from '../src/app.js'
+
+const SECRET = 'segredo-de-teste-123456'
+const KEY = 'xai-chave-de-teste-123456'
+let hub, xai, xaiRequests
+const base = () => `http://127.0.0.1:${config.port}`
+const auth = { 'X-Hub-Secret': SECRET, 'Content-Type': 'application/json' }
+const strip = s => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '')
+const say = (petId, text) => fetch(`${base()}/bots/${petId}/messages`, { method: 'POST', headers: auth, body: JSON.stringify({ text }) })
+
+/** xAI falsa: valida o Bearer e responde em streaming SSE, uma palavra por pedaço. */
+function startFakeXai() {
+    xaiRequests = []
+    return new Promise(resolve => {
+        const server = createServer((req, res) => {
+            let body = ''
+            req.on('data', d => { body += d })
+            req.on('end', async () => {
+                const parsed = JSON.parse(body || '{}')
+                xaiRequests.push({ url: req.url, auth: req.headers.authorization, body: parsed })
+                if (req.headers.authorization !== `Bearer ${KEY}`) { res.writeHead(401); return res.end('{"error":"chave"}') }
+                const last = parsed.messages.at(-1).content
+                const words = (last.includes('FALHA') ? [] : `Resposta do Grok para: ${last}`.split(' '))
+                if (!words.length) { res.writeHead(500); return res.end('boom') }
+                res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+                for (const [i, w] of words.entries()) {
+                    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: (i ? ' ' : '') + w } }] })}\n\n`)
+                    await new Promise(r => setTimeout(r, 15))
+                }
+                res.write('data: [DONE]\n\n')
+                res.end()
+            })
+        }).listen(0, '127.0.0.1', () => resolve(server))
+    })
+}
+
+before(async () => {
+    process.env.HUB_CONFIG_DIR = mkdtempSync(join(tmpdir(), 'hubcfg-')) // não toca na config real do usuário
+    process.env.HUB_SECRET = SECRET
+    xai = await startFakeXai()
+    config.secret = SECRET
+    config.port = 22070 + Math.floor(Math.random() * 500)
+    config.xaiBaseUrl = `http://127.0.0.1:${xai.address().port}/v1`
+    config.headlessFallback = false
+    hub = createHub()
+    await hub.listen()
+    const r = await fetch(`${base()}/bots`, { method: 'POST', headers: auth, body: JSON.stringify({ petId: 61, name: 'Grokito', provider: 'grok', role: 'analista', workdir: '/tmp' }) })
+    assert.equal(r.status, 201)
+})
+after(async () => {
+    delete process.env.HUB_SECRET
+    delete process.env.HUB_CONFIG_DIR
+    await hub.close()
+    xai.close()
+})
+
+test('Grok: sem chave configurada a mensagem recebe um erro claro (não trava)', async () => {
+    const r = await (await say(61, 'oi')).json()
+    assert.match(r.full, /\[erro do Grok\] chave da API da xAI não configurada/)
+    assert.equal(hub.registry.get(61).status, 'idle')
+    assert.equal(xaiRequests.length, 0)
+})
+
+test('Grok: a chave fica só no Hub (arquivo 0600), nunca é devolvida nem vai ao ambiente do bot', async () => {
+    const bad = await fetch(`${base()}/connections/grok`, { method: 'PUT', headers: auth, body: JSON.stringify({ apiKey: 'curta' }) })
+    assert.equal(bad.status, 400)
+    const ok = await fetch(`${base()}/connections/grok`, { method: 'PUT', headers: auth, body: JSON.stringify({ apiKey: KEY }) })
+    assert.deepEqual(await ok.json(), { ok: true, configured: true })
+    const file = join(process.env.HUB_CONFIG_DIR, 'connections.json')
+    assert.equal(statSync(file).mode & 0o777, 0o600)
+    const providers = await (await fetch(`${base()}/providers`, { headers: auth })).text()
+    assert.ok(!providers.includes(KEY))
+    assert.match(providers, /"provider":"grok","implemented":true,"ok":true/)
+    assert.ok(readFileSync(file, 'utf8').includes(KEY))
+    assert.equal((await fetch(`${base()}/connections/grok`, { method: 'PUT', body: '{}' })).status, 401) // exige o segredo do Hub
+})
+
+test('Grok: [chat] vai ao REPL, a resposta chega em streaming, aparece no terminal e fecha o turno', async () => {
+    const r = await (await say(61, 'qual é a capital da França? ação')).json()
+    assert.equal(r.full, 'Resposta do Grok para: [chat] qual é a capital da França? ação')
+    const s = strip(hub.sessions.scrollback(61))
+    assert.match(s, /grok> /)
+    assert.match(s, /\[chat\] qual é a capital da França\? ação/) // eco da mensagem injetada
+    assert.match(s, /● Resposta do Grok para: \[chat\] qual/) // resposta em streaming no terminal
+    const req = xaiRequests.at(-1)
+    assert.equal(req.url, '/v1/chat/completions')
+    assert.equal(req.body.stream, true)
+    assert.equal(req.auth, `Bearer ${KEY}`)
+    assert.equal(req.body.messages[0].role, 'system') // identidade do bot
+    assert.ok(!s.includes(KEY)) // a chave nunca aparece no terminal
+})
+
+test('Grok: o histórico acumula entre mensagens e a fila mantém a ordem', async () => {
+    const replies = await Promise.all(['um', 'dois'].map(t => say(61, t).then(r => r.json())))
+    assert.deepEqual(replies.map(r => r.full), ['Resposta do Grok para: [chat] um', 'Resposta do Grok para: [chat] dois'])
+    const roles = xaiRequests.at(-1).body.messages.map(m => m.role)
+    // histórico enviado: sistema + troca anterior + "um" respondido + "dois" (a pergunta sem chave foi descartada)
+    assert.deepEqual(roles, ['system', 'user', 'assistant', 'user', 'assistant', 'user'])
+})
+
+test('Grok: erro HTTP da API vira resposta de erro e o REPL continua utilizável', async () => {
+    const r = await (await say(61, 'FALHA aqui')).json()
+    assert.match(r.full, /\[erro do Grok\] HTTP 500/)
+    const ok = await (await say(61, 'de novo')).json()
+    assert.equal(ok.full, 'Resposta do Grok para: [chat] de novo') // a pergunta que falhou não ficou no histórico
+})
+
+test('Grok: o usuário digita no terminal (aba </>) e o turno vira reply com origem terminal', async () => {
+    const replies = []
+    hub.sessions.on('reply', r => r.petId === 61 && replies.push(r))
+    const t = (await (await fetch(`${base()}/sessions/61/token`, { method: 'POST', headers: auth })).json()).token
+    const ws = await new Promise(resolve => {
+        const w = new WebSocket(`ws://127.0.0.1:${config.port}/term/61?token=${t}`, { origin: `http://127.0.0.1:${config.port}` })
+        w.on('open', () => resolve(w))
+    })
+    for (const ch of 'olá!') ws.send(JSON.stringify({ type: 'input', data: ch }))
+    ws.send(JSON.stringify({ type: 'input', data: '\x7f' })) // backspace remove o "!"
+    ws.send(JSON.stringify({ type: 'input', data: '\r' }))
+    await new Promise(r => setTimeout(r, 40))
+    assert.equal(hub.registry.get(61).status, 'working')
+    await new Promise(r => setTimeout(r, 500))
+    ws.close()
+    assert.equal(hub.registry.get(61).status, 'idle')
+    assert.deepEqual(replies.map(r => [r.origin, r.full]), [['terminal', 'Resposta do Grok para: olá']])
+})

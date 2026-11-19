@@ -10,6 +10,7 @@ import * as claude from './adapters/claude-code.js'
 import { TaskManager } from './tasks.js'
 import { Orchestrator } from './orchestrator.js'
 import { createMcpHandler } from './mcp.js'
+import { setApiKey, clearApiKey } from './connections.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const MAX_BODY = 2 * 1024 * 1024
@@ -126,6 +127,17 @@ export function createHub() {
                     }
                 }))
                 return send(res, 200, { providers: list })
+            }
+
+            // Chave de API do Grok (sem CLI): só no Hub, nunca devolvida.
+            if (resource === 'connections' && id === 'grok' && !action) {
+                if (req.method === 'PUT') {
+                    const { apiKey } = await readJson(req)
+                    if (typeof apiKey !== 'string' || !/^\S{8,500}$/.test(apiKey)) return send(res, 400, { error: 'chave inválida' })
+                    setApiKey('grok', apiKey)
+                    return send(res, 200, { ok: true, configured: true })
+                }
+                if (req.method === 'DELETE') { clearApiKey('grok'); return send(res, 200, { ok: true, configured: false }) }
             }
 
             if (resource === 'bots') {

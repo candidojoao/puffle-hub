@@ -69,8 +69,8 @@ test('Codex: o usuário digita no terminal -> working até o notify; reply com o
     assert.deepEqual(replies.map(r => [r.origin, r.full]), [['terminal', 'codex eco: rode os testes']])
 })
 
-test('/providers lista Claude e Codex como implementados', async () => {
+test('/providers lista os três provedores como implementados', async () => {
     const r = await (await fetch(`${base()}/providers`, { headers: auth })).json()
     const impl = Object.fromEntries(r.providers.map(p => [p.provider, p.implemented]))
-    assert.deepEqual(impl, { 'claude-code': true, codex: true, grok: false })
+    assert.deepEqual(impl, { 'claude-code': true, codex: true, grok: true })
 })
