@@ -11,6 +11,8 @@ import { TaskManager } from './tasks.js'
 import { Orchestrator } from './orchestrator.js'
 import { createMcpHandler } from './mcp.js'
 import { setApiKey, clearApiKey } from './connections.js'
+import { ProviderChecker } from './providers.js'
+import { LoginManager } from './logins.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const MAX_BODY = 2 * 1024 * 1024
@@ -48,6 +50,8 @@ export function createHub() {
     const sessions = new SessionManager(registry)
     const tasks = new TaskManager({ maxHops: config.maxHops, maxMessages: config.maxMessages, timeoutMs: config.taskTimeoutMs })
     const orchestrator = new Orchestrator({ registry, sessions, tasks })
+    const checker = new ProviderChecker(sessions.adapters)
+    const logins = new LoginManager(sessions.adapters, checker)
     const mcp = createMcpHandler({ registry, sessions, orchestrator })
     const tokens = new TokenStore(config.tokenTtlMs)
     const server = createServer()
@@ -66,6 +70,7 @@ export function createHub() {
     }
     sessions.on('status', ({ petId, status }) => broadcast({ type: 'status', petId, status }))
     sessions.on('reply', ({ petId, short, full }) => broadcast({ type: 'reply', petId, short, full }))
+    logins.on('connection', c => broadcast({ type: 'connection', ...c }))
     orchestrator.on('talk', talk => broadcast({ type: 'talk', ...talk }))
     orchestrator.on('task_limit', info => broadcast({ type: 'task_limit', ...info }))
 
@@ -118,15 +123,17 @@ export function createHub() {
             const [resource, id, action] = parts
 
             if (req.method === 'GET' && resource === 'providers' && !id) {
-                const list = await Promise.all(config.providers.map(async p => {
-                    const adapter = sessions.adapters[p]
-                    return {
-                        provider: p,
-                        implemented: !!adapter,
-                        ...(adapter?.healthCheck ? await adapter.healthCheck() : { ok: false, detail: 'adapter ainda não implementado' })
-                    }
-                }))
-                return send(res, 200, { providers: list })
+                return send(res, 200, { providers: await checker.list() })
+            }
+
+            // F1: teste de conexão (profundo: pode gastar uma chamada de modelo) e login pelo CLI do provedor.
+            if (resource === 'connections' && config.providers.includes(id) && req.method === 'POST' && action === 'test') {
+                return send(res, 200, await checker.check(id, { deep: true }))
+            }
+            if (resource === 'connections' && config.providers.includes(id) && req.method === 'POST' && action === 'login') {
+                const { cols, rows } = await readJson(req)
+                logins.start(id, { cols: Number(cols) || undefined, rows: Number(rows) || undefined })
+                return send(res, 200, { token: tokens.issue(`login:${id}`), ttlMs: config.tokenTtlMs })
             }
 
             // Chave de API do Grok (sem CLI): só no Hub, nunca devolvida.
@@ -192,13 +199,15 @@ export function createHub() {
             const [kind, petId] = url.pathname.split('/').filter(Boolean)
             if (!originAllowed(req.headers.origin, allowedOrigins())) return reject(403, 'Forbidden')
 
-            const scope = kind === 'events' ? '*' : petId
-            if (kind !== 'events' && kind !== 'term') return reject(404, 'Not Found')
+            const scope = kind === 'events' ? '*' : kind === 'login' ? `login:${petId}` : petId
+            if (kind !== 'events' && kind !== 'term' && kind !== 'login') return reject(404, 'Not Found')
             if (!tokens.consume(url.searchParams.get('token'), scope)) return reject(401, 'Unauthorized')
             if (kind === 'term' && !registry.get(petId)) return reject(404, 'Not Found')
+            if (kind === 'login' && !config.providers.includes(petId)) return reject(404, 'Not Found')
 
             wss.handleUpgrade(req, socket, head, ws => {
                 if (kind === 'events') return attachEvents(ws)
+                if (kind === 'login') return attachLogin(ws, petId)
                 attachTerminal(ws, petId, url)
             })
         } catch {
@@ -210,6 +219,28 @@ export function createHub() {
         eventClients.add(ws)
         ws.on('close', () => eventClients.delete(ws))
         ws.on('error', () => eventClients.delete(ws))
+    }
+
+    /** Terminal do login do provedor (F1): o mesmo protocolo do terminal dos bots. */
+    function attachLogin(ws, provider) {
+        if (!logins.has(provider)) {
+            ws.send(JSON.stringify({ type: 'error', message: 'nenhum login em andamento' }))
+            return ws.close()
+        }
+        ws.send(JSON.stringify({ type: 'output', data: logins.scrollback(provider) }))
+        const onOutput = e => {
+            if (e.provider === provider && ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', data: e.chunk }))
+        }
+        logins.on('output', onOutput)
+        ws.on('message', raw => {
+            let msg
+            try { msg = JSON.parse(raw.toString()) } catch { return }
+            if (msg.type === 'input' && typeof msg.data === 'string') logins.write(provider, msg.data)
+            else if (msg.type === 'resize') logins.resize(provider, Number(msg.cols), Number(msg.rows))
+        })
+        const cleanup = () => logins.off('output', onOutput)
+        ws.on('close', cleanup)
+        ws.on('error', cleanup)
     }
 
     function attachTerminal(ws, petId, url) {
@@ -241,12 +272,15 @@ export function createHub() {
         server,
         registry,
         sessions,
+        checker,
+        logins,
         orchestrator,
         tasks,
         tokens,
         listen: () => new Promise(resolve => server.listen(config.port, config.host, resolve)),
         close: () => new Promise(resolve => {
             sessions.stopAll()
+            logins.stopAll()
             for (const ws of wss.clients) ws.terminate()
             server.close(() => resolve())
         })

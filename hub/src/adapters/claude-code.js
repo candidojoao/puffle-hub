@@ -91,6 +91,18 @@ export async function runHeadless(bot, text, opts = {}) {
     }
 }
 
+/** Login do Claude Code: o fluxo do próprio CLI. */
+export const loginCommand = () => ({ bin: config.claudeBin, args: ['auth', 'login'] })
+
+/** Autenticado? Só lê o resultado do `claude auth status`; e-mail/organização NUNCA saem daqui. */
+export function authStatus() {
+    return new Promise(resolve => {
+        execFile(config.claudeBin, ['auth', 'status'], { timeout: 15000 }, (_error, stdout) => {
+            try { resolve({ loggedIn: JSON.parse(String(stdout)).loggedIn === true }) } catch { resolve({ loggedIn: false }) }
+        })
+    })
+}
+
 export function healthCheck() {
     return new Promise(resolve => {
         execFile(config.claudeBin, ['--version'], { timeout: 10000 }, (error, stdout) => {
