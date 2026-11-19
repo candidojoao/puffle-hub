@@ -24,6 +24,12 @@ export class SessionManager extends EventEmitter {
         this.queues = new Map() // petId -> TurnQueue
         this.queueOptions = {} // testes podem injetar timers/timeouts
         this.launchOptions = () => ({}) // o Orchestrator preenche (settings, MCP, prompt, env)
+        this.viewers = new Map() // petId -> nº de terminais abertos (WebSocket) olhando a sessão
+
+        if (config.sessionIdleMs > 0) {
+            this.reaper = setInterval(() => this.reapIdle(), Math.min(60_000, Math.max(50, config.sessionIdleMs / 2)))
+            this.reaper.unref()
+        }
     }
 
     setStatus(petId, status) {
@@ -57,6 +63,7 @@ export class SessionManager extends EventEmitter {
     inject(petId, entry) {
         const session = this.sessions.get(petId)
         if (!session) return
+        session.lastActive = Date.now()
         session.pty.write(bracketedPaste(entry.text))
         setTimeout(() => {
             if (this.sessions.get(petId) !== session) return
@@ -84,6 +91,36 @@ export class SessionManager extends EventEmitter {
         return this.sessions.has(Number(petId))
     }
 
+    /** Terminal aberto no jogo: enquanto houver alguém olhando, a sessão não é encerrada por ociosidade. */
+    viewerAttached(petId) {
+        petId = Number(petId)
+        this.viewers.set(petId, (this.viewers.get(petId) || 0) + 1)
+        this.touch(petId)
+    }
+
+    viewerDetached(petId) {
+        petId = Number(petId)
+        this.viewers.set(petId, Math.max(0, (this.viewers.get(petId) || 0) - 1))
+        this.touch(petId)
+    }
+
+    touch(petId) {
+        const s = this.sessions.get(Number(petId))
+        if (s) s.lastActive = Date.now()
+    }
+
+    /** Encerra sessões ociosas (sem turno em andamento, sem fila, sem terminal aberto). Não perde nada: reabre sob demanda. */
+    reapIdle(now = Date.now()) {
+        for (const [petId, s] of this.sessions) {
+            const q = this.queues.get(petId)
+            if (this.viewers.get(petId) > 0) continue
+            if (q && (q.busy() || q.queue.length)) continue
+            if (now - (s.lastActive ?? now) < config.sessionIdleMs) continue
+            this.stop(petId)
+            this.emit('idle_stop', { petId })
+        }
+    }
+
     /** Inicia (ou reaproveita) o pty do bot. */
     start(petId, size) {
         petId = Number(petId)
@@ -94,7 +131,7 @@ export class SessionManager extends EventEmitter {
         if (this.sessions.has(petId)) return this.sessions.get(petId)
 
         const queue = this.queueFor(petId, adapter)
-        const session = { pty: null, scrollback: '' }
+        const session = { pty: null, scrollback: '', lastActive: Date.now() }
         try {
             session.pty = adapter.startPty(bot, size, this.launchOptions(bot))
         } catch (error) {
@@ -109,6 +146,7 @@ export class SessionManager extends EventEmitter {
         }
 
         session.pty.onData(chunk => {
+            session.lastActive = Date.now()
             session.scrollback += chunk
             if (session.scrollback.length > config.scrollbackBytes) {
                 session.scrollback = session.scrollback.slice(-config.scrollbackBytes)
@@ -128,6 +166,7 @@ export class SessionManager extends EventEmitter {
     }
 
     write(petId, data) {
+        this.touch(petId)
         this.sessions.get(Number(petId))?.pty.write(data)
         if (typeof data === 'string' && data.includes('\r')) this.queues.get(Number(petId))?.onUserEnter()
     }
@@ -198,6 +237,7 @@ export class SessionManager extends EventEmitter {
     }
 
     stopAll() {
+        clearInterval(this.reaper)
         for (const petId of this.sessions.keys()) this.stop(petId)
     }
 }

@@ -25,6 +25,9 @@ export const config = {
     ackTimeoutMs: Number(env.ACK_TIMEOUT_MS || 30000),
     readyTimeoutMs: Number(env.READY_TIMEOUT_MS || 60000),
     injectEnterDelayMs: Number(env.INJECT_ENTER_DELAY_MS || 300),
+    // Sessões ociosas (sem turno, sem ninguém olhando o terminal) são encerradas para liberar memória (cada CLI usa centenas de MB).
+    // Voltam sozinhas na próxima mensagem. 0 desliga.
+    sessionIdleMs: Number(env.SESSION_IDLE_MS ?? 1_800_000),
     headlessFallback: env.HEADLESS_FALLBACK === '1' || env.HEADLESS_FALLBACK === 'true',
     tokenTtlMs: 60_000,
     providers: ['claude-code', 'codex', 'grok']

@@ -266,6 +266,7 @@ export function createHub() {
             return ws.close()
         }
         ws.send(JSON.stringify({ type: 'output', data: sessions.scrollback(petId) }))
+        sessions.viewerAttached(petId)
 
         const onOutput = e => {
             if (e.petId === Number(petId) && ws.readyState === 1) ws.send(JSON.stringify({ type: 'output', data: e.chunk }))
@@ -277,7 +278,11 @@ export function createHub() {
             if (msg.type === 'input' && typeof msg.data === 'string') sessions.write(petId, msg.data)
             else if (msg.type === 'resize') sessions.resize(petId, Number(msg.cols), Number(msg.rows))
         })
-        const cleanup = () => sessions.off('output', onOutput)
+        let detached = false
+        const cleanup = () => {
+            sessions.off('output', onOutput)
+            if (!detached) { detached = true; sessions.viewerDetached(petId) }
+        }
         ws.on('close', cleanup)
         ws.on('error', cleanup)
     }
