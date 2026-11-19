@@ -2,6 +2,27 @@ import { randomBytes } from 'node:crypto'
 import { config } from './config.js'
 
 /** Registro de bots em memória: petId -> bot. A fonte de verdade é a tabela pet_bots no servidor (F2). */
+const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'auto']
+
+/**
+ * `config` vem do jogo (e, em última instância, do navegador): só chaves conhecidas, com valores que não viram opção de
+ * linha de comando perigosa (ex.: nada de bypassPermissions). Retorna a mensagem de erro ou null.
+ */
+export function checkConfig(config) {
+    if (config == null) return null
+    if (typeof config !== 'object' || Array.isArray(config)) return 'config inválido'
+    for (const [key, value] of Object.entries(config)) {
+        if (key === 'model') {
+            if (typeof value !== 'string' || !/^[A-Za-z0-9][\w.:/-]{0,79}$/.test(value)) return 'config.model inválido'
+        } else if (key === 'permissionMode') {
+            if (!PERMISSION_MODES.includes(value)) return `config.permissionMode inválido (use: ${PERMISSION_MODES.join(', ')})`
+        } else {
+            return `config.${key} não é uma opção conhecida`
+        }
+    }
+    return null
+}
+
 export class BotRegistry {
     constructor() {
         this.bots = new Map()
@@ -14,6 +35,8 @@ export class BotRegistry {
         if (typeof input.role !== 'string' || input.role.length > 200) return 'papel inválido'
         if (input.workdir != null && typeof input.workdir !== 'string') return 'workdir inválido'
         if (typeof input.name !== 'string' || !input.name.trim() || input.name.length > 12) return 'nome inválido (1 a 12 caracteres)'
+        const configError = checkConfig(input.config)
+        if (configError) return configError
         const clash = this.byName(input.name, input.userId)
         if (clash && clash.petId !== petId) return 'já existe um bot com esse nome'
         return null
