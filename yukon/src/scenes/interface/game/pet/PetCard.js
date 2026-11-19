@@ -316,7 +316,7 @@ export default class PetCard extends BaseWidget {
                 return
             }
 
-            openTerminal(game, { title: `${pet.name}  </>`, url: args.url, token: args.token })
+            openTerminal(game, { title: `${pet.name}  </>`, url: args.url, token: args.token, petId: pet.id, network })
         })
         network.send('bot_terminal', { petId: pet.id })
     }

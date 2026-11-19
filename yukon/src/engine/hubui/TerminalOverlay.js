@@ -10,13 +10,23 @@ import { el, overlay } from './ui'
  * Abre um terminal em tela cheia (overlay). `url` + `token` vêm do servidor do jogo (token de uso único).
  * Protocolo do Hub: envia {type:'input',data} e {type:'resize',cols,rows}; recebe {type:'output'|'error'}.
  */
-export default function openTerminal(game, { title, url, token, onClose }) {
+export default function openTerminal(game, { title, url, token, onClose, petId, network }) {
     const body = el('div', { class: 'ph-body' })
     const status = el('span', { class: 'ph-badge' }, 'conectando…')
     let close = () => {}
     const closeBtn = el('button', { class: 'ph-btn small', onclick: () => close() }, 'Fechar')
+
+    // puffle-hub (F6): controle da sessão do bot (só na aba </>, não no login)
+    const actions = []
+    if (petId && network) {
+        const act = action => () => network.send('bot_action', { petId, action })
+        actions.push(
+            el('button', { class: 'ph-btn small', onclick: act('restart') }, 'Reiniciar'),
+            el('button', { class: 'ph-btn small', onclick: act('stop') }, 'Parar'))
+    }
+
     const card = el('div', { class: 'ph-card ph-term' },
-        el('header', {}, el('b', {}, title), status, closeBtn),
+        el('header', {}, el('b', {}, title), status, ...actions, closeBtn),
         body)
 
     close = overlay(game, card, () => { ws.close(); term.dispose(); if (onClose) onClose() })

@@ -17,6 +17,7 @@ export default class Bots extends GamePlugin {
             'provider_test': this.providerTest,
             'send_message': this.botChat,
             'hub_events': this.hubEvents,
+            'bot_action': this.botAction,
             'join_server': this.syncBots,
             'provider_key': this.providerKey,
             'bot_terminal': this.botTerminal
@@ -154,6 +155,19 @@ export default class Bots extends GamePlugin {
             const { token } = await this.hub.json('POST', '/sessions/*/token', {})
 
             user.send('hub_events', { token, url: `${this.wsBase}/events` })
+        })
+    }
+
+    // F6: iniciar/parar/reiniciar a sessão do bot (só o dono do puffle)
+    botAction(args, user) {
+        if (!hasProps(args, 'petId', 'action') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+        if (!['start', 'stop', 'restart'].includes(args.action)) return
+
+        return this.safe(user, 'bot_action', async () => {
+            await this.ensureBot(user, args.petId)
+            await this.hub.json('POST', `/bots/${args.petId}/${args.action}`, {})
+
+            user.send('bot_action', { petId: args.petId, action: args.action, ok: true })
         })
     }
 
