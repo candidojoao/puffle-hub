@@ -1,4 +1,6 @@
-import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs'
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 /**
  * Última mensagem de texto do assistente num transcript JSONL do Claude Code.
@@ -36,6 +38,55 @@ export function lastContextTokens(jsonl) {
         if (n > 0) return n
     }
     return null
+}
+
+/**
+ * Codex: uso de contexto no último `token_count` do rollout (`~/.codex/sessions/.../rollout-*-<id>.jsonl`).
+ * Retorna { tokens, window } (prompt do último chamado ao modelo e janela do modelo) ou null.
+ */
+export function codexContext(jsonl) {
+    const lines = String(jsonl).split('\n')
+    for (let i = lines.length - 1; i >= 0; i--) {
+        const line = lines[i].trim()
+        if (!line) continue
+        let entry
+        try { entry = JSON.parse(line) } catch { continue }
+        const p = entry.payload
+        if (entry.type !== 'event_msg' || p?.type !== 'token_count' || !p.info) continue
+        const tokens = p.info.last_token_usage?.input_tokens ?? p.info.last_token_usage?.total_tokens
+        if (Number.isFinite(tokens) && tokens > 0) return { tokens, window: p.info.model_context_window ?? null }
+    }
+    return null
+}
+
+/** Acha o rollout de uma conversa do Codex pelo id (o nome do arquivo termina com ele). */
+export function findCodexRollout(sessionId, dir = join(homedir(), '.codex', 'sessions')) {
+    if (!/^[0-9a-f-]{8,64}$/i.test(String(sessionId))) return null // o id vira parte de um nome de arquivo: só UUID
+    try {
+        const hit = readdirSync(dir, { recursive: true }).find(f => String(f).endsWith(`-${sessionId}.jsonl`))
+        return hit ? join(dir, String(hit)) : null
+    } catch {
+        return null
+    }
+}
+
+export function codexContextFromSession(sessionId, dir) {
+    const path = findCodexRollout(sessionId, dir)
+    if (!path) return null
+    try {
+        const size = statSync(path).size
+        const fd = openSync(path, 'r')
+        try {
+            const start = Math.max(0, size - 600_000)
+            const buf = Buffer.alloc(size - start)
+            readSync(fd, buf, 0, buf.length, start)
+            return codexContext(buf.toString('utf8'))
+        } finally {
+            closeSync(fd)
+        }
+    } catch {
+        return null
+    }
 }
 
 /** Lê só o final do arquivo (transcripts crescem): o que importa está nas últimas linhas. */

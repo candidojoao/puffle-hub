@@ -95,7 +95,11 @@ export class SessionManager extends EventEmitter {
             }
         }
         this.emit('hook', { petId, ...payload })
-        if (payload?.event === 'Stop' && Number.isFinite(payload.context_tokens)) this.statsFor(petId).contextTokens = payload.context_tokens
+        if (['Stop', 'codex-notify'].includes(payload?.event) && Number.isFinite(payload.context_tokens)) {
+            const m = this.statsFor(petId)
+            m.contextTokens = payload.context_tokens
+            if (Number.isFinite(payload.context_window)) m.contextWindow = payload.context_window // o Codex informa a janela do modelo
+        }
         const q = this.queues.get(petId)
         if (!q) return
         switch (payload?.event) {
@@ -119,8 +123,9 @@ export class SessionManager extends EventEmitter {
     /** Métricas do bot (Fase 3): turnos, erros, duração do último turno e uso de contexto (só Claude: vem do transcript). */
     metrics(petId) {
         const m = this.statsFor(petId)
-        const contextPct = m.contextTokens == null ? null : Math.min(100, Math.round((m.contextTokens / config.contextWindow) * 100))
-        return { ...m, contextWindow: config.contextWindow, contextPct, running: this.has(petId) }
+        const window = m.contextWindow ?? config.contextWindow
+        const contextPct = m.contextTokens == null ? null : Math.min(100, Math.round((m.contextTokens / window) * 100))
+        return { ...m, contextWindow: window, contextPct, running: this.has(petId) }
     }
 
     /** Terminal aberto no jogo: enquanto houver alguém olhando, a sessão não é encerrada por ociosidade. */

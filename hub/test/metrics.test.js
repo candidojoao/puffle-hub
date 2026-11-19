@@ -1,12 +1,12 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from '../src/config.js'
 import { createHub } from '../src/app.js'
-import { lastContextTokens, lastContextTokensFromFile } from '../src/transcript.js'
+import { codexContext, codexContextFromSession, findCodexRollout, lastContextTokens, lastContextTokensFromFile } from '../src/transcript.js'
 
 const SECRET = 'segredo-de-teste-123456'
 const FAKE = fileURLToPath(new URL('./fixtures/fake-claude.mjs', import.meta.url))
@@ -83,4 +83,34 @@ test('a rota de métricas exige o segredo e o percentual nunca passa de 100', as
     hub.sessions.hook(81, { event: 'Stop', prompt_id: 'x', context_tokens: 900_000 })
     const m = await (await fetch(`${base()}/bots/81/metrics`, { headers: auth })).json()
     assert.equal(m.contextPct, 100)
+})
+
+test('Codex: contexto do último token_count do rollout (prompt do último chamado e janela do modelo)', () => {
+    const tc = (input, window) => JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: { last_token_usage: { input_tokens: input, total_tokens: input + 5 }, total_token_usage: { input_tokens: 99999 }, model_context_window: window } } })
+    const jsonl = [tc(1000, 258400), JSON.stringify({ type: 'event_msg', payload: { type: 'agent_message' } }), tc(12080, 258400), 'quebrada {'].join('\n')
+    assert.deepEqual(codexContext(jsonl), { tokens: 12080, window: 258400 })
+    assert.equal(codexContext(''), null)
+    assert.equal(codexContext(JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: null } })), null)
+})
+
+test('Codex: acha o rollout pelo id (UUID) e recusa ids que não são UUID', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cxs-'))
+    const id = '01a1f218-d7f9-7042-9db2-74936ea31de5'
+    const day = join(dir, '2026', '11', '19')
+    mkdirSync(day, { recursive: true })
+    const file = join(day, `rollout-2026-11-19T01-37-56-${id}.jsonl`)
+    writeFileSync(file, JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: { last_token_usage: { input_tokens: 4242 }, model_context_window: 100000 } } }) + '\n')
+    assert.equal(findCodexRollout(id, dir), file)
+    assert.deepEqual(codexContextFromSession(id, dir), { tokens: 4242, window: 100000 })
+    assert.equal(findCodexRollout('00000000-0000-0000-0000-000000000000', dir), null)
+    assert.equal(findCodexRollout('../../etc/passwd', dir), null) // id vira parte de nome de arquivo: nunca aceita caminhos
+})
+
+test('métricas do Codex: a janela vem do próprio Codex (não do CONTEXT_WINDOW do Claude)', async () => {
+    await fetch(`${base()}/bots`, { method: 'POST', headers: auth, body: JSON.stringify({ petId: 82, name: 'MetCx', provider: 'codex', role: 'r', workdir: '/tmp' }) })
+    hub.sessions.hook(82, { event: 'codex-notify', session_id: 'abc-123-def', context_tokens: 64_600, context_window: 258_400, last_assistant_message: 'x' })
+    const m = await (await fetch(`${base()}/bots/82/metrics`, { headers: auth })).json()
+    assert.equal(m.contextTokens, 64_600)
+    assert.equal(m.contextWindow, 258_400)
+    assert.equal(m.contextPct, 25)
 })
