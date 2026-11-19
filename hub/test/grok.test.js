@@ -51,6 +51,7 @@ function startFakeXai() {
                     res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: (i ? ' ' : '') + w } }] })}\n\n`)
                     await new Promise(r => setTimeout(r, 15))
                 }
+                res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 1234, completion_tokens: 7 } })}\n\n`)
                 res.write('data: [DONE]\n\n')
                 res.end()
             })
@@ -158,4 +159,15 @@ test('Grok: function calling — o modelo pede listar_bots, o Hub executa e o re
     assert.ok(roles.includes('tool'), 'o resultado da ferramenta foi enviado de volta como role=tool')
     const s2 = strip(hub.sessions.scrollback(61))
     assert.match(s2, /⚙ listar_bots/) // o uso da ferramenta aparece no terminal
+})
+
+test('Grok: o contexto vem do usage.prompt_tokens da API (stream_options.include_usage) e a janela é configurável', async () => {
+    config.xaiContextWindow = 10_000
+    await (await say(61, 'qualquer coisa')).json()
+    assert.equal(xaiRequests.at(-1).body.stream_options.include_usage, true)
+    const m = await (await fetch(`${base()}/bots/61/metrics`, { headers: auth })).json()
+    assert.equal(m.contextTokens, 1234)
+    assert.equal(m.contextWindow, 10_000)
+    assert.equal(m.contextPct, 12)
+    config.xaiContextWindow = 256_000
 })

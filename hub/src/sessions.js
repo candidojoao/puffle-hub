@@ -214,7 +214,14 @@ export class SessionManager extends EventEmitter {
         })
         // Terminais virtuais (REPL do Grok) avisam início/fim de turno direto, sem hook HTTP.
         session.pty.onTurnStart?.(t => queue.onPromptSubmit(t.promptId, t.prompt))
-        session.pty.onTurnEnd?.(t => queue.onStop(t.promptId, t.message))
+        session.pty.onTurnEnd?.(t => {
+            if (Number.isFinite(t.contextTokens)) {
+                const m = this.statsFor(petId)
+                m.contextTokens = t.contextTokens
+                if (Number.isFinite(t.contextWindow)) m.contextWindow = t.contextWindow
+            }
+            queue.onStop(t.promptId, t.message)
+        })
         session.pty.onReady?.(() => queue.onReady())
         session.pty.onExit(() => {
             if (this.sessions.get(petId) !== session) return // já substituída (restart)

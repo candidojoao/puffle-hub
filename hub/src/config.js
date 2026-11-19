@@ -12,6 +12,8 @@ export const config = {
     xaiBaseUrl: (env.XAI_BASE_URL || 'https://api.x.ai/v1').replace(/\/$/, ''),
     xaiModel: env.XAI_MODEL || 'grok-4.7',
     codexModel: env.CODEX_MODEL || '', // vazio = padrão do CLI
+    // Janela de contexto do Grok para o % nas métricas. SUPOSIÇÃO (não confirmada na doc da xAI): ajuste conforme o modelo.
+    xaiContextWindow: Number(env.XAI_CONTEXT_WINDOW ?? 256_000),
     codexReadyDelayMs: Number(env.CODEX_READY_DELAY_MS || 5000),
     maxMessage: Number(env.BOTS_MAX_MESSAGE || 20000),
     headlessTimeoutMs: Number(env.HEADLESS_TIMEOUT_MS || 600000),

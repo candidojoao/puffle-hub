@@ -82,6 +82,7 @@ export class GrokRepl {
         const promptId = `grok-${++this.seq}`
         this.cb.start?.({ promptId, prompt: text })
         let answer = ''
+        let lastUsage = null
         const mark = this.history.length
         try {
             const key = getApiKey('grok')
@@ -90,7 +91,8 @@ export class GrokRepl {
             this.emit('\x1b[33m●\x1b[0m ')
             // Laço de ferramentas: o modelo pede uma ferramenta, o Hub executa, o resultado volta ao modelo (até 8 voltas).
             for (let round = 0; ; round++) {
-                const { full, toolCalls } = await this.stream(key, delta => this.emit(delta.replace(/\r?\n/g, '\r\n')))
+                const { full, toolCalls, usage } = await this.stream(key, delta => this.emit(delta.replace(/\r?\n/g, '\r\n')))
+                lastUsage = usage
                 if (!toolCalls.length || !this.tools) { answer = full; break }
                 if (round >= 8) throw new Error('muitas chamadas de ferramenta seguidas')
                 this.history.push({
@@ -116,7 +118,11 @@ export class GrokRepl {
             this.emit(`\x1b[31m${answer}\x1b[0m`)
         }
         this.emit(`\r\n\r\n${PROMPT}`)
-        this.cb.end?.({ promptId, message: answer })
+        // Contexto: o prompt do último chamado (usage da API) ou, sem usage, uma estimativa pelo tamanho do histórico (~4 caracteres por token)
+        const contextTokens = Number.isFinite(lastUsage?.prompt_tokens)
+            ? lastUsage.prompt_tokens
+            : Math.round(JSON.stringify(this.history).length / 4)
+        this.cb.end?.({ promptId, message: answer, contextTokens, contextWindow: config.xaiContextWindow })
     }
 
     /** Streaming SSE de /chat/completions; chama onDelta a cada pedaço e devolve o texto completo. */
@@ -128,6 +134,7 @@ export class GrokRepl {
                 model: this.bot.config?.model || config.xaiModel,
                 messages: this.history,
                 stream: true,
+                stream_options: { include_usage: true }, // a API devolve usage.prompt_tokens no último pedaço
                 ...(this.tools?.definitions?.length ? {
                     tools: this.tools.definitions.map(d => ({ type: 'function', function: { name: d.name, description: d.description, parameters: d.inputSchema } }))
                 } : {})
@@ -141,6 +148,7 @@ export class GrokRepl {
         const decoder = new TextDecoder()
         let buffer = ''
         let full = ''
+        let usage = null
         const calls = [] // tool_calls em pedaços: índice -> { id, name, arguments }
         for await (const chunk of res.body) {
             buffer += decoder.decode(chunk, { stream: true })
@@ -152,7 +160,9 @@ export class GrokRepl {
                 const payload = line.slice(5).trim()
                 if (payload === '[DONE]') continue
                 try {
-                    const delta = JSON.parse(payload).choices?.[0]?.delta
+                    const chunk = JSON.parse(payload)
+                    if (chunk.usage) usage = chunk.usage
+                    const delta = chunk.choices?.[0]?.delta
                     if (delta?.content) { full += delta.content; onDelta(delta.content) }
                     for (const tc of delta?.tool_calls || []) {
                         const c = (calls[tc.index ?? 0] ||= { id: '', name: '', arguments: '' })
@@ -163,7 +173,7 @@ export class GrokRepl {
                 } catch { /* pedaço incompleto/ignorável */ }
             }
         }
-        return { full, toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })) }
+        return { full, usage, toolCalls: calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` })) }
     }
 }
 
