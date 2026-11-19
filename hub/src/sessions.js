@@ -76,6 +76,11 @@ export class SessionManager extends EventEmitter {
     /** Evento de hook de um CLI (já autenticado pelo token do bot). */
     hook(petId, payload) {
         petId = Number(petId)
+        // Conversa do Claude Code: guarda o id para retomar (--resume) se a sessão for encerrada (ociosa, Parar, teto).
+        if (payload?.session_id && ['SessionStart', 'UserPromptSubmit', 'Stop'].includes(payload.event)) {
+            const bot = this.registry.get(petId)
+            if (bot && bot.provider === 'claude-code') bot.sessionId = payload.session_id
+        }
         this.emit('hook', { petId, ...payload })
         const q = this.queues.get(petId)
         if (!q) return
@@ -152,6 +157,7 @@ export class SessionManager extends EventEmitter {
         this.makeRoom(petId)
 
         const queue = this.queueFor(petId, adapter)
+        const resumed = bot.provider === 'claude-code' && !!bot.sessionId
         const session = { pty: null, scrollback: '', lastActive: Date.now() }
         try {
             session.pty = adapter.startPty(bot, size, this.launchOptions(bot))
@@ -181,6 +187,7 @@ export class SessionManager extends EventEmitter {
         session.pty.onExit(() => {
             if (this.sessions.get(petId) !== session) return // já substituída (restart)
             this.sessions.delete(petId)
+            if (resumed && !queue.ready) bot.sessionId = null // retomada falhou: próxima abertura começa uma conversa nova
             queue.onExit('sessão do bot encerrada')
         })
         return session

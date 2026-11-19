@@ -182,7 +182,8 @@ export function createHub() {
                 }
                 if (req.method === 'POST' && action === 'start') { sessions.start(id); return send(res, 200, { bot }) }
                 if (req.method === 'POST' && action === 'stop') { sessions.stop(id); return send(res, 200, { bot }) }
-                if (req.method === 'POST' && action === 'restart') { sessions.restart(id); return send(res, 200, { bot }) }
+                // Reiniciar = recomeçar do zero (esquece a conversa); Parar/ociosidade preservam e retomam.
+                if (req.method === 'POST' && action === 'restart') { bot.sessionId = null; sessions.restart(id); return send(res, 200, { bot }) }
                 if (req.method === 'POST' && action === 'messages') {
                     const { text } = await readJson(req)
                     const reply = await orchestrator.startTask(id, text)

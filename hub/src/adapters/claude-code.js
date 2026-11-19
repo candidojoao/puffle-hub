@@ -12,6 +12,7 @@ export const useUps = true // o Claude Code emite UserPromptSubmit/Stop com prom
 /** Argumentos do CLI interativo (D1). As flags variádicas vão por último. */
 export function ptyArgs(bot, launch = {}) {
     const args = []
+    if (bot.sessionId) args.push('--resume', bot.sessionId) // retoma a conversa anterior deste bot
     if (launch.settingsPath) args.push('--settings', launch.settingsPath)
     if (bot.config?.model) args.push('--model', String(bot.config.model))
     if (bot.config?.permissionMode) args.push('--permission-mode', String(bot.config.permissionMode))
