@@ -68,6 +68,13 @@ export default class Servers extends BaseScene {
     create(data) {
         this._create()
 
+        // puffle-hub: ícones da legenda convertidos com tamanho de botão -> 44x44
+        for (const child of this.children.list) {
+            if (child.texture && child.texture.key === 'servers' && ['safe_small', 'bar_full_small', 'online_small'].includes(child.frame.name)) {
+                child.setDisplaySize(44, 44)
+            }
+        }
+
         this.createServers(data)
     }
 

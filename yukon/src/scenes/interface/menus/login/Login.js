@@ -164,6 +164,18 @@ export default class Login extends BaseScene {
 
         this.network.lastLoginScene = 'Login'
 
+        // puffle-hub: a arte aproximada do login (specs/00-assets.md) tem um painel "note" 708x584 em cima do formulário
+        // e rótulos que encostam nos campos. Esconde o painel e alinha os rótulos à direita, antes do campo.
+        for (const child of this.children.list) {
+            if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'note') child.visible = false
+            if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'small-button' && child.y === 604) child.setScale(1.5, 1)
+            if (child.text === "Don't have a penguin?") child.y = 660 // fora do botão "Create a free account now"
+            if (child.text === 'Penguin Name:' || child.text === 'Password:') {
+                child.setOrigin(1, 0.5)
+                child.x = 600
+            }
+        }
+
         // Todo: change to depth component
         this.waitPrompt.depth = 1
         this.savePrompt.depth = 1

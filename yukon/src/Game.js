@@ -1,4 +1,5 @@
 import './patches/patches'
+import ensureFontFallbacks from '@engine/hubui/fontFallbacks' // puffle-hub
 
 import Boot from '@engine/boot/Boot'
 import InterfaceController from '@engine/interface/InterfaceController'
@@ -52,6 +53,9 @@ export default class Game extends Phaser.Game {
     }
 
 }
+
+// puffle-hub: declara fontes de reserva antes de iniciar (as fontes originais não estão no repo)
+ensureFontFallbacks()
 
 window.onload = () => {
     new Game(game)
