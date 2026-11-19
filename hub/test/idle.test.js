@@ -68,3 +68,37 @@ test('turno em andamento nunca é encerrado por ociosidade', async () => {
     delete process.env.FAKE_WORK_MS
     assert.equal(reply.full, 'eco: [chat] trabalho longo')
 })
+
+test('teto de sessões: ao passar do limite encerra a ociosa mais antiga; todas ocupadas -> erro claro', async () => {
+    const old = config.maxSessions
+    config.maxSessions = 2
+    config.sessionIdleMs = 60_000 // sem a faxina por ociosidade atrapalhando
+    try {
+        for (const [petId, name] of [[73, 'A'], [74, 'B'], [75, 'C']]) {
+            await fetch(`${base()}/bots`, { method: 'POST', headers: auth, body: JSON.stringify({ petId, name, provider: 'claude-code', role: 'r', workdir: '/tmp' }) })
+        }
+        // limpa o que sobrou dos testes anteriores
+        for (const id of [...hub.sessions.sessions.keys()]) { hub.sessions.stop(id) }
+        await sleep(400)
+        const evicted = []
+        hub.sessions.on('evicted', e => evicted.push(e.petId))
+        await say(73, 'um'); await sleep(30)
+        await say(74, 'dois'); await sleep(30)
+        assert.equal(hub.sessions.sessions.size, 2)
+        assert.equal((await say(75, 'tres')).full, 'eco: [chat] tres') // abriu vaga encerrando a mais antiga (73)
+        assert.deepEqual(evicted, [73])
+        assert.equal(hub.sessions.has(73), false)
+        assert.equal(hub.sessions.has(75), true)
+        // todas ocupadas: 74 e 75 trabalhando, pedido para abrir o 73 é recusado
+        process.env.FAKE_WORK_MS = '900'
+        const busy = [say(74, 'longo 1'), say(75, 'longo 2')]
+        await sleep(250)
+        const refused = await fetch(`${base()}/bots/73/messages`, { method: 'POST', headers: auth, body: JSON.stringify({ text: 'cabe?' }) })
+        assert.equal(refused.status, 503)
+        assert.match((await refused.json()).error, /limite de 2 sessões/)
+        await Promise.all(busy)
+        delete process.env.FAKE_WORK_MS
+    } finally {
+        config.maxSessions = old
+    }
+})

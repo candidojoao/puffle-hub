@@ -109,6 +109,25 @@ export class SessionManager extends EventEmitter {
         if (s) s.lastActive = Date.now()
     }
 
+    /** Garante vaga para uma sessão nova: encerra a ociosa mais antiga; se todas estão ocupadas, recusa com erro claro. */
+    makeRoom(petId) {
+        if (!(config.maxSessions > 0) || this.sessions.size < config.maxSessions) return
+
+        let oldest = null
+        for (const [id, s] of this.sessions) {
+            const q = this.queues.get(id)
+            if (id === petId || this.viewers.get(id) > 0 || (q && (q.busy() || q.queue.length))) continue
+            if (!oldest || s.lastActive < oldest.lastActive) oldest = { id, lastActive: s.lastActive }
+        }
+        if (!oldest) {
+            throw Object.assign(new Error(`limite de ${config.maxSessions} sessões de bot simultâneas atingido (todas ocupadas)`), { status: 503 })
+        }
+        this.stop(oldest.id)
+        this.sessions.delete(oldest.id) // libera a vaga já; o onExit do pty antigo é ignorado (sessão não é mais a atual)
+        this.queues.get(oldest.id)?.onExit('encerrada para liberar memória (limite de sessões)')
+        this.emit('evicted', { petId: oldest.id })
+    }
+
     /** Encerra sessões ociosas (sem turno em andamento, sem fila, sem terminal aberto). Não perde nada: reabre sob demanda. */
     reapIdle(now = Date.now()) {
         for (const [petId, s] of this.sessions) {
@@ -129,6 +148,8 @@ export class SessionManager extends EventEmitter {
         const adapter = this.adapters[bot.provider]
         if (!adapter) throw Object.assign(new Error(`provedor ${bot.provider} ainda não implementado`), { status: 501 })
         if (this.sessions.has(petId)) return this.sessions.get(petId)
+
+        this.makeRoom(petId)
 
         const queue = this.queueFor(petId, adapter)
         const session = { pty: null, scrollback: '', lastActive: Date.now() }

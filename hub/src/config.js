@@ -27,6 +27,8 @@ export const config = {
     injectEnterDelayMs: Number(env.INJECT_ENTER_DELAY_MS || 300),
     // Sessões ociosas (sem turno, sem ninguém olhando o terminal) são encerradas para liberar memória (cada CLI usa centenas de MB).
     // Voltam sozinhas na próxima mensagem. 0 desliga.
+    // Teto de sessões de CLI vivas ao mesmo tempo (memória). Passou do teto: encerra a ociosa mais antiga; sem ociosa, recusa.
+    maxSessions: Number(env.MAX_SESSIONS ?? 8),
     sessionIdleMs: Number(env.SESSION_IDLE_MS ?? 1_800_000),
     headlessFallback: env.HEADLESS_FALLBACK === '1' || env.HEADLESS_FALLBACK === 'true',
     tokenTtlMs: 60_000,
