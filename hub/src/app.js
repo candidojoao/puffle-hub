@@ -98,6 +98,16 @@ export function createHub() {
                 return send(res, 200, batch ? replies : replies[0])
             }
 
+            // Hooks dos CLIs: autenticados pelo token de hook do PRÓPRIO bot (D1), nunca pelo HUB_SECRET.
+            if (path.startsWith('/hooks/')) {
+                if (req.method !== 'POST') return send(res, 405, { error: 'use POST' })
+                const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1]
+                const bot = registry.byHookToken(bearer)
+                if (!bot || String(bot.petId) !== path.split('/')[2]) return send(res, 401, { error: 'não autorizado' })
+                sessions.hook(bot.petId, await readJson(req))
+                return send(res, 200, { ok: true })
+            }
+
             if (!secretMatches(req.headers['x-hub-secret'], config.secret)) {
                 return send(res, 401, { error: 'não autorizado' })
             }

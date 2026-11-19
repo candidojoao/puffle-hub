@@ -34,12 +34,13 @@ export class BotRegistry {
             status: 'stopped',
             // Segredos internos: nunca saem nas respostas JSON (toJSON abaixo).
             mcpToken: randomBytes(24).toString('hex'),
+            hookToken: randomBytes(24).toString('hex'), // só fecha turnos do PRÓPRIO bot (D1); nunca o HUB_SECRET
             sessionId: null
         }
         Object.defineProperty(bot, 'toJSON', {
             enumerable: false,
             value() {
-                const { mcpToken, sessionId, ...pub } = this
+                const { mcpToken, hookToken, sessionId, ...pub } = this
                 return pub
             }
         })
@@ -54,6 +55,12 @@ export class BotRegistry {
     byMcpToken(token) {
         if (typeof token !== 'string' || !token) return null
         for (const bot of this.bots.values()) if (bot.mcpToken === token) return bot
+        return null
+    }
+
+    byHookToken(token) {
+        if (typeof token !== 'string' || !token) return null
+        for (const bot of this.bots.values()) if (bot.hookToken === token) return bot
         return null
     }
 

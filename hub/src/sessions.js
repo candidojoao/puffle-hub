@@ -20,6 +20,11 @@ export class SessionManager extends EventEmitter {
         this.emit('status', { petId: Number(petId), status })
     }
 
+    /** Evento de hook de um CLI (já autenticado pelo token do bot). A fila de turnos é ligada na etapa seguinte. */
+    hook(petId, payload) {
+        this.emit('hook', { petId: Number(petId), ...payload })
+    }
+
     has(petId) {
         return this.sessions.has(Number(petId))
     }

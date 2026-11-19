@@ -14,6 +14,11 @@ export const config = {
     maxHops: Number(env.TASK_MAX_HOPS || 4),
     maxMessages: Number(env.TASK_MAX_MESSAGES || 12),
     taskTimeoutMs: Number(env.TASK_TIMEOUT_MS || 600000),
+    // Sessão interativa (D1)
+    turnTimeoutMs: Number(env.TURN_TIMEOUT_MS || 600000),
+    ackTimeoutMs: Number(env.ACK_TIMEOUT_MS || 30000),
+    injectEnterDelayMs: Number(env.INJECT_ENTER_DELAY_MS || 300),
+    headlessFallback: env.HEADLESS_FALLBACK === '1' || env.HEADLESS_FALLBACK === 'true',
     tokenTtlMs: 60_000,
     providers: ['claude-code', 'codex', 'grok']
 }
