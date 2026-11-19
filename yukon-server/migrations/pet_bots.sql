@@ -1,5 +1,5 @@
--- puffle-hub: vínculo puffle -> bot (F2). Aplicar uma vez no banco `yukon`:
---   mysql -u <user> -p yukon < migrations/pet_bots.sql
+-- puffle-hub: vínculo puffle -> bot (F2). Aplicar uma vez no banco `puffle_hub`:
+--   mysql -u <user> -p puffle_hub < migrations/pet_bots.sql
 -- Arquivo novo: o yukon.sql do upstream não é editado.
 CREATE TABLE IF NOT EXISTS `pet_bots` (
   `petId` int(11) NOT NULL,
