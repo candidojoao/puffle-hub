@@ -25,6 +25,8 @@ export const config = {
     ackTimeoutMs: Number(env.ACK_TIMEOUT_MS || 30000),
     readyTimeoutMs: Number(env.READY_TIMEOUT_MS || 60000),
     injectEnterDelayMs: Number(env.INJECT_ENTER_DELAY_MS || 300),
+    // Janela de contexto usada para o % de contexto nas métricas (Claude Code padrão: 200k tokens)
+    contextWindow: Number(env.CONTEXT_WINDOW ?? 200_000),
     // Sessões ociosas (sem turno, sem ninguém olhando o terminal) são encerradas para liberar memória (cada CLI usa centenas de MB).
     // Voltam sozinhas na próxima mensagem. 0 desliga.
     // Teto de sessões de CLI vivas ao mesmo tempo (memória). Passou do teto: encerra a ociosa mais antiga; sem ociosa, recusa.

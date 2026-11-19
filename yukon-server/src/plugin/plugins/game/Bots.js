@@ -20,6 +20,7 @@ export default class Bots extends GamePlugin {
             'bot_action': this.botAction,
             'bot_get': this.botGet,
             'bot_update': this.botUpdate,
+            'bot_metrics': this.botMetrics,
             'bot_retire': this.botRetire,
             'join_server': this.syncBots,
             'provider_key': this.providerKey,
@@ -224,6 +225,19 @@ export default class Bots extends GamePlugin {
             await this.hub.json('POST', `/bots/${args.petId}/stop`, {})
 
             user.send('bot_update', { petId: args.petId, ok: true, name: pet.name, provider: v.bot.provider, role: v.bot.role, workdir: v.bot.workdir })
+        })
+    }
+
+    // Fase 3: métricas do bot (turnos, duração do último turno, uso de contexto) para o cabeçalho do terminal
+    botMetrics(args, user) {
+        if (!hasProps(args, 'petId') || !isNumber(args.petId) || !user.pets.includes(args.petId)) return
+
+        return this.safe(user, 'bot_metrics', async () => {
+            await this.ensureBot(user, args.petId)
+
+            const metrics = await this.hub.json('GET', `/bots/${args.petId}/metrics`)
+
+            user.send('bot_metrics', { petId: args.petId, ...metrics })
         })
     }
 

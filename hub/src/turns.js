@@ -153,6 +153,7 @@ export class TurnQueue extends EventEmitter {
 
     openTurn(entry) {
         entry.state = 'running'
+        entry.openedAt = Date.now() // para medir a duração do turno (métricas)
         entry.timer = this.timers.set(() => this.turnTimedOut(entry), this.turnTimeoutMs)
         this.turns.push(entry)
         this.recompute()

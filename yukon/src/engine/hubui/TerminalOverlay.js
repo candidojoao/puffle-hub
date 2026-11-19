@@ -16,6 +16,8 @@ export default function openTerminal(game, { title, url, token, onClose, petId, 
     const body = el('div', { class: 'ph-body' })
     const status = el('span', { class: 'ph-badge' }, 'conectando…')
     let close = () => {}
+    let metricsTimer = null
+    const metricsBadge = el('span', { class: 'ph-badge', title: 'Uso de contexto, turnos e duração do último turno' }, '')
     const closeBtn = el('button', { class: 'ph-btn small', onclick: () => close() }, 'Fechar')
 
     // puffle-hub (F6): controle da sessão do bot (só na aba </>, não no login)
@@ -31,10 +33,10 @@ export default function openTerminal(game, { title, url, token, onClose, petId, 
     }
 
     const card = el('div', { class: 'ph-card ph-term' },
-        el('header', {}, el('b', {}, title), status, ...actions, closeBtn),
+        el('header', {}, el('b', {}, title), metricsBadge, status, ...actions, closeBtn),
         body)
 
-    close = overlay(game, card, () => { ws.close(); term.dispose(); if (onClose) onClose() })
+    close = overlay(game, card, () => { clearInterval(metricsTimer); ws.close(); term.dispose(); if (onClose) onClose() })
 
     const term = new Terminal({ cursorBlink: true, fontSize: 14, convertEol: false, theme: { background: '#000000' } })
     const fit = new FitAddon()
@@ -56,6 +58,23 @@ export default function openTerminal(game, { title, url, token, onClose, petId, 
     ws.onclose = () => { status.textContent = 'desconectado'; status.className = 'ph-badge err' }
     ws.onerror = () => { status.textContent = 'Hub indisponível'; status.className = 'ph-badge err' }
     term.onData(data => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'input', data })) })
+
+    // Fase 3: métricas do bot no cabeçalho (só na aba </>), atualizadas a cada 8 s enquanto o painel está aberto
+    if (petId && network) {
+        const refresh = () => {
+            network.events.once('bot_metrics', m => {
+                if (m.error || m.petId !== petId) return
+                const ctx = m.contextPct == null ? 'contexto —' : `contexto ${m.contextPct}%`
+                const last = m.lastMs == null ? '' : ` · último ${(m.lastMs / 1000).toFixed(1)}s`
+                const errs = m.errors ? ` · ${m.errors} erro(s)` : ''
+                metricsBadge.textContent = `${ctx} · ${m.turns} turno(s)${last}${errs}`
+                metricsBadge.className = `ph-badge${m.contextPct >= 80 ? ' err' : ''}`
+            })
+            network.send('bot_metrics', { petId })
+        }
+        refresh()
+        metricsTimer = setInterval(refresh, 8000)
+    }
 
     window.addEventListener('resize', sendResize)
     const resizeObserver = new ResizeObserver(sendResize)

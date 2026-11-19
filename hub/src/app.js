@@ -180,6 +180,7 @@ export function createHub() {
                     registry.remove(id)
                     return send(res, 200, { ok: true })
                 }
+                if (req.method === 'GET' && action === 'metrics') return send(res, 200, sessions.metrics(id))
                 if (req.method === 'POST' && action === 'start') { sessions.start(id); return send(res, 200, { bot }) }
                 if (req.method === 'POST' && action === 'stop') { sessions.stop(id); return send(res, 200, { bot }) }
                 // Reiniciar = recomeçar do zero (esquece a conversa); Parar/ociosidade preservam e retomam.

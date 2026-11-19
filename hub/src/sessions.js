@@ -25,6 +25,7 @@ export class SessionManager extends EventEmitter {
         this.queueOptions = {} // testes podem injetar timers/timeouts
         this.launchOptions = () => ({}) // o Orchestrator preenche (settings, MCP, prompt, env)
         this.viewers = new Map() // petId -> nº de terminais abertos (WebSocket) olhando a sessão
+        this.stats = new Map() // petId -> métricas {turns, errors, lastMs, lastAt, contextTokens}
 
         if (config.sessionIdleMs > 0) {
             this.reaper = setInterval(() => this.reapIdle(), Math.min(60_000, Math.max(50, config.sessionIdleMs / 2)))
@@ -52,8 +53,17 @@ export class SessionManager extends EventEmitter {
         })
         q.on('inject', entry => this.inject(petId, entry))
         q.on('status', status => this.setStatus(petId, status))
-        q.on('reply', r => this.emit('reply', { petId, short: shorten(r.full), full: r.full, origin: r.origin }))
-        q.on('timeout', entry => this.emit('turn_timeout', { petId, origin: entry.origin }))
+        q.on('reply', r => {
+            const m = this.statsFor(petId)
+            m.turns++
+            m.lastAt = Date.now()
+            m.lastMs = r.entry?.openedAt ? m.lastAt - r.entry.openedAt : null
+            this.emit('reply', { petId, short: shorten(r.full), full: r.full, origin: r.origin })
+        })
+        q.on('timeout', entry => {
+            this.statsFor(petId).errors++
+            this.emit('turn_timeout', { petId, origin: entry.origin })
+        })
         q.on('drop', d => this.emit('hook_drop', { petId, ...d }))
         this.queues.set(petId, q)
         return q
@@ -85,6 +95,7 @@ export class SessionManager extends EventEmitter {
             }
         }
         this.emit('hook', { petId, ...payload })
+        if (payload?.event === 'Stop' && Number.isFinite(payload.context_tokens)) this.statsFor(petId).contextTokens = payload.context_tokens
         const q = this.queues.get(petId)
         if (!q) return
         switch (payload?.event) {
@@ -97,6 +108,19 @@ export class SessionManager extends EventEmitter {
 
     has(petId) {
         return this.sessions.has(Number(petId))
+    }
+
+    statsFor(petId) {
+        petId = Number(petId)
+        if (!this.stats.has(petId)) this.stats.set(petId, { turns: 0, errors: 0, lastMs: null, lastAt: null, contextTokens: null })
+        return this.stats.get(petId)
+    }
+
+    /** Métricas do bot (Fase 3): turnos, erros, duração do último turno e uso de contexto (só Claude: vem do transcript). */
+    metrics(petId) {
+        const m = this.statsFor(petId)
+        const contextPct = m.contextTokens == null ? null : Math.min(100, Math.round((m.contextTokens / config.contextWindow) * 100))
+        return { ...m, contextWindow: config.contextWindow, contextPct, running: this.has(petId) }
     }
 
     /** Terminal aberto no jogo: enquanto houver alguém olhando, a sessão não é encerrada por ociosidade. */

@@ -2,7 +2,7 @@
 // Hook do Claude Code (SessionStart | UserPromptSubmit | Stop) -> POST para o Hub.
 // REGRAS (D1): sempre exit 0, NADA em stdout (stdout/exit 2/decision:block fariam o CLI continuar),
 // timeout curto, autenticação pelo token de hook DESTE bot (nunca o HUB_SECRET).
-import { lastAssistantTextFromFile } from '../src/transcript.js'
+import { lastAssistantTextFromFile, lastContextTokensFromFile } from '../src/transcript.js'
 
 const url = process.env.HUB_HOOK_URL
 const token = process.env.HUB_HOOK_TOKEN
@@ -26,6 +26,14 @@ try {
         }
         if (payload.event === 'Stop' && !payload.last_assistant_message && input.transcript_path) {
             payload.last_assistant_message = lastAssistantTextFromFile(input.transcript_path)
+        }
+        if (payload.event === 'Stop' && input.transcript_path) {
+            payload.context_tokens = lastContextTokensFromFile(input.transcript_path) // métrica: tamanho do contexto
+            if (payload.context_tokens == null) {
+                // o Claude pode ainda não ter gravado o turno no transcript quando o Stop dispara: tenta mais uma vez
+                await new Promise(resolve => setTimeout(resolve, 300))
+                payload.context_tokens = lastContextTokensFromFile(input.transcript_path)
+            }
         }
         await fetch(url, {
             method: 'POST',
