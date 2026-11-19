@@ -41,6 +41,22 @@ export default class NinePatchContainer extends Phaser.GameObjects.Container {
 
         this._originTexture = this.scene.textures.get(this.textureKey)
         this._originFrame = this._originTexture.frames[this.textureFrame ?? NinePatchContainer.__BASE]
+
+        // puffle-hub: frame ausente na mídia convertida. Sem este guard a exceção interrompe o ciclo do Phaser
+        // (a cada quadro) e o jogo congela; sem arte o painel simplesmente não é desenhado.
+        if (!this._originFrame) {
+            if (!NinePatchContainer.__warned) NinePatchContainer.__warned = new Set()
+
+            const id = `${this.textureKey}/${this.textureFrame}`
+
+            if (!NinePatchContainer.__warned.has(id)) {
+                NinePatchContainer.__warned.add(id)
+                console.warn(`[puffle-hub] NinePatch sem frame na mídia: ${id}`)
+            }
+
+            return
+        }
+
         this._textureXs = [0, this.marginLeft, this._originFrame.width - this.marginRight, this._originFrame.width]
         this._textureYs = [0, this.marginTop, this._originFrame.height - this.marginBottom, this._originFrame.height]
 

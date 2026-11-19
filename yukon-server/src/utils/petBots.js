@@ -40,14 +40,14 @@ export class HubClient {
         return !!this.url && !!this.secret
     }
 
-    async request(method, path, body) {
+    async request(method, path, body, timeoutMs = this.timeoutMs) {
         let res
         try {
             res = await this.fetch(`${this.url}${path}`, {
                 method,
                 headers: { 'X-Hub-Secret': this.secret, 'Content-Type': 'application/json' },
                 body: body === undefined ? undefined : JSON.stringify(body),
-                signal: AbortSignal.timeout(this.timeoutMs)
+                signal: AbortSignal.timeout(timeoutMs)
             })
         } catch {
             throw new AdoptError('O Hub está indisponível. Inicie o Hub e tente de novo.')
@@ -61,8 +61,8 @@ export class HubClient {
     }
 
     /** GET/POST/... com resposta JSON (usado pelo plugin Bots: providers, login, token de terminal). */
-    async json(method, path, body) {
-        const res = await this.request(method, path, body)
+    async json(method, path, body, timeoutMs) {
+        const res = await this.request(method, path, body, timeoutMs)
         try { return await res.json() } catch { return {} }
     }
 

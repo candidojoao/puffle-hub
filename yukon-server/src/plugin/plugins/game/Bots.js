@@ -15,6 +15,7 @@ export default class Bots extends GamePlugin {
             'get_providers': this.getProviders,
             'provider_login': this.providerLogin,
             'provider_test': this.providerTest,
+            'send_message': this.botChat,
             'bot_terminal': this.botTerminal
         }
     }
@@ -67,6 +68,36 @@ export default class Bots extends GamePlugin {
             const status = await this.hub.json('POST', `/connections/${args.provider}/test`, {})
 
             user.send('provider_status', status)
+        })
+    }
+
+    // F4: "@nome texto" -> o bot do dono com esse nome. Resposta assíncrona (bot_message); o jogo não trava.
+    botChat(args, user) {
+        if (!hasProps(args, 'message') || typeof args.message !== 'string' || !args.message.startsWith('@')) return
+
+        const match = /^@(\S+)\s+([\s\S]+)$/.exec(args.message.trim())
+        const max = this.config.hub?.maxMessage || 20000
+
+        if (!match) {
+            return user.send('bot_message', { error: 'Use: @nome mensagem' })
+        }
+
+        const [, name, text] = match
+        const pet = user.pets.values.find(p => p.name.toLowerCase() === name.toLowerCase())
+
+        if (!pet) {
+            return user.send('bot_message', { error: `Puffle "${name}" não encontrado.` })
+        }
+
+        if (text.length > max) {
+            return user.send('bot_message', { petId: pet.id, error: `Mensagem acima do limite (${max} caracteres).` })
+        }
+
+        // o Hub segura a resposta até o bot terminar o turno (pode demorar): sem o timeout curto padrão
+        return this.safe(user, 'bot_message', async () => {
+            const reply = await this.hub.json('POST', `/bots/${pet.id}/messages`, { text }, this.config.hub?.replyTimeoutMs || 660000)
+
+            user.send('bot_message', { petId: pet.id, name: pet.name, short: reply.short, full: reply.full })
         })
     }
 

@@ -434,6 +434,7 @@ export default class Main extends BaseScene {
         }
 
         this.chatInput = new TextInput(this, 745, 923, 'text', style, () => this.onChatSend(), 48)
+        this.chatInput.enableBotMessages(20000) // puffle-hub: @nome aceita texto longo e UTF-8
         this.add.existing(this.chatInput)
 
         // Input
@@ -516,8 +517,15 @@ export default class Main extends BaseScene {
 
         this.chatInput.clearText()
 
-        this.interface.showTextBalloon(this.world.client.id, text)
+        // puffle-hub: envia primeiro; o balão do próprio pinguim depende de arte que pode faltar e não pode impedir o envio.
+        // Mensagem para bot (@nome) não vira balão gigante sobre o pinguim.
         this.network.send('send_message', { message: text })
+
+        try {
+            this.interface.showTextBalloon(this.world.client.id, text.startsWith('@') ? text.substring(0, 48) : text)
+        } catch (error) {
+            console.warn('[puffle-hub] balão de texto indisponível:', error.message)
+        }
     }
 
     onPlayerClick() {

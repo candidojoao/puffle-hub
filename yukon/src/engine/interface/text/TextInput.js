@@ -53,7 +53,17 @@ export default class TextInput extends Phaser.GameObjects.DOMElement {
         this.node.value = this.filterText(text)
     }
 
+    // puffle-hub: mensagens "@nome texto" (para os bots) aceitam UTF-8 e texto longo; o resto segue o filtro original
+    enableBotMessages(limit) {
+        this.botLimit = limit
+        this.node.maxLength = limit
+    }
+
     filterText(text) {
+        if (this.botLimit && text.startsWith('@')) {
+            return text.substring(0, this.botLimit)
+        }
+
         return text.replace(this.regex, '').substring(0, this.maxLength)
     }
 
