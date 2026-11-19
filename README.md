@@ -76,3 +76,10 @@ A mídia do jogo não está no repositório (ver `specs/00-assets.md`); sem ela 
 
 Teste de fumaça ao vivo (com tudo no ar): `cd yukon-server && node test/smoke-live.mjs`. Faz login, adota um puffle descartável com bot, confere Hub, eventos, token do terminal, renomear/trocar papel e aposentar. Hub: `cd hub && npm test`. Servidor: `cd yukon-server && node --test "test/**/*.test.mjs"`.
 Compilação do cliente sem subir nada: `cd yukon && npx webpack --mode development --output-path /tmp/yk-build` (verificado em 2026-11-19: compila sem erros). Teste de fumaça com Hub+servidor temporários: `yukon-server/test/run-smoke.sh`.
+
+## Se o Grok não responde
+
+1. Clique no seu pinguim → **Conexões**. Se o Grok aparece como "não configurado", **a chave não foi salva**: cole a chave da xAI no campo e clique em **Salvar** (o status deve virar "conectado").
+2. Confira no Ubuntu, sem mostrar a chave: `ls -l ~/.config/puffle-hub/connections.json`. Se o arquivo não existe, nenhuma chave chegou ao Hub.
+3. Se existe e o Grok ainda falha, abra a aba `</>` do puffle: o erro da xAI aparece lá (ex.: `HTTP 401` = chave recusada; `HTTP 404` = modelo inexistente, ajuste `XAI_MODEL` em `hub/.env`).
+4. A chave fica só no Hub (arquivo `0600` fora do repositório); nunca no jogo, no banco ou nos logs.
