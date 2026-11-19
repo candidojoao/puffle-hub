@@ -54,6 +54,11 @@ export default class Bots extends Plugin {
             if (pet.phStatus) pet.phStatus.destroy()
             if (pet.petCard && pet.petCard.pet === pet) pet.petCard.close()
 
+            // para o que pode estar pendente (caminhada, temporizador de movimento) para não tocar animação de um puffle já destruído
+            if (pet.removeUpdateTimer) pet.removeUpdateTimer()
+            if (pet.scene && pet.scene.tweens) pet.scene.tweens.killTweensOf(pet)
+            if (pet.anims && pet.anims.stop) pet.anims.stop()
+
             pet.destroy()
             delete room.pets[args.petId]
         }
