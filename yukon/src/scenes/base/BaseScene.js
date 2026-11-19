@@ -1,3 +1,14 @@
+// puffle-hub: registra (uma vez por id) as strings ausentes, para completar os textos próprios (tools/fix-crumbs-paths.py).
+// Função de módulo, não método: `getString` é emprestada por outras classes (ex.: ClientController) e não pode depender de `this`.
+function reportMissingString(id) {
+    const seen = (window.__missingStrings = window.__missingStrings || new Set())
+
+    if (!seen.has(id)) {
+        seen.add(id)
+        console.warn(`[puffle-hub] string ausente: ${id}`)
+    }
+}
+
 export default class BaseScene extends Phaser.Scene {
 
     init() {
@@ -13,20 +24,10 @@ export default class BaseScene extends Phaser.Scene {
         this.input.on('pointerover', () => this.interface.resetCursor(this))
     }
 
-    // puffle-hub: registra (uma vez por id) as strings ausentes, para completar os textos próprios (tools/fix-crumbs-paths.py)
-    missingString(id) {
-        const seen = (window.__missingStrings = window.__missingStrings || new Set())
-
-        if (!seen.has(id)) {
-            seen.add(id)
-            console.warn(`[puffle-hub] string ausente: ${id}`)
-        }
-    }
-
     getString(...args) {
         return args.map(id => {
             const text = this.crumbs.strings[id.toLowerCase()]
-            if (text === undefined) this.missingString(id)
+            if (text === undefined) reportMissingString(id)
 
             return text || id
         }).join(' ')
@@ -34,7 +35,7 @@ export default class BaseScene extends Phaser.Scene {
 
     getFormatString(id, ...args) {
         // puffle-hub: texto ausente (strings não convertidas) usa o próprio id em vez de quebrar
-        if (this.crumbs.strings[id.toLowerCase()] === undefined) this.missingString(id)
+        if (this.crumbs.strings[id.toLowerCase()] === undefined) reportMissingString(id)
 
         return Phaser.Utils.String.Format(this.crumbs.strings[id.toLowerCase()] || id, args)
     }

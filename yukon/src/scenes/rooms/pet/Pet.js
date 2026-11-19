@@ -356,6 +356,12 @@ export default class Pet extends RoomScene {
         adoptZone.setInteractive({ useHandCursor: true })
         adoptZone.on('pointerup', () => this.onAdoptCatalogClick())
         adoptZone.depth = 1001
+
+        // volta para a Plaza pela placa EXIT (sem gatilhos de porta na mídia convertida)
+        const exitZone = this.add.zone(1470, 140, 150, 100)
+        exitZone.setInteractive({ useHandCursor: true })
+        exitZone.on('pointerup', () => this.world.client.sendJoinRoom(300, 'plaza', 410, 520, 80))
+        exitZone.depth = 1001
     }
 
     onPetCatalogClick() {

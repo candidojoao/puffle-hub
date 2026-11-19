@@ -157,6 +157,18 @@ export default class Plaza extends RoomScene {
 
 
     /* START-USER-CODE */
+
+    create() {
+        super.create()
+
+        // puffle-hub: as portas dependem de gatilhos de física que a conversão não gerou (esta sala tem 0 gatilhos), então
+        // andar até a porta não leva a lugar nenhum. Zona clicável sobre a porta da loja de puffles (sala 310).
+        const petShopDoor = this.add.zone(410, 430, 170, 170)
+        petShopDoor.setInteractive({ useHandCursor: true })
+        petShopDoor.on('pointerup', () => this.world.client.sendJoinRoom(310, 'pet', 760, 700, 80))
+        petShopDoor.depth = 1001
+    }
+
     /* END-USER-CODE */
 }
 
