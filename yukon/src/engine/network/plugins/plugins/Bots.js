@@ -1,7 +1,7 @@
 // puffle-hub: respostas dos bots (chat @nome). O balão curto aparece sobre o puffle; o texto completo fica no log.
 import Plugin from '../Plugin'
 
-import showPetBalloon from '@engine/hubui/PetBalloon'
+import showPetBalloon, { setPetLabel } from '@engine/hubui/PetBalloon'
 import connectHubEvents from '@engine/hubui/HubEvents'
 import { captureKeyboard } from '@engine/hubui/ui'
 
@@ -15,11 +15,17 @@ export default class Bots extends Plugin {
             'bot_message': this.botMessage,
             'bot_retire': this.botRetire,
             'hub_events': this.hubEvents,
+            'bot_get': this.botInfo,
             'load_player': this.requestEvents
         }
 
         // Log das conversas por puffle (a aba </> / log do bot lê daqui)
         network.botLog = network.botLog || {}
+
+        // Rótulo sob o puffle (provedor · papel): consulta cada puffle uma vez (bot_get) e desenha ao aparecer na sala
+        network.botInfo = network.botInfo || {}
+        this.asked = new Set()
+        setInterval(() => this.labelPets(), 2000)
     }
 
     // F8: depois do login pede o token e abre o WebSocket de eventos do Hub (uma vez por sessão do jogo)
@@ -41,6 +47,35 @@ export default class Bots extends Plugin {
         this.network.hubEventsWs = connectHubEvents(this, args)
     }
 
+    labelPets() {
+        let room = null
+        try { room = this.world.room } catch (e) { return } // o mundo ainda não existe (login/menus)
+        if (!room || !room.pets) return
+
+        for (const pet of Object.values(room.pets)) {
+            if (!pet.active || pet.phLabel) continue
+
+            const info = this.network.botInfo[pet.id]
+
+            if (info) {
+                const names = { 'claude-code': 'Claude Code', codex: 'Codex', grok: 'Grok' }
+                const role = info.role.length > 18 ? info.role.slice(0, 17) + '…' : info.role
+                setPetLabel(pet, `${names[info.provider] || info.provider} · ${role}`)
+            } else if (!this.asked.has(pet.id)) {
+                this.asked.add(pet.id)
+                this.network.send('bot_get', { petId: pet.id })
+            }
+        }
+    }
+
+    botInfo(args) {
+        if (args.error) return
+
+        this.network.botInfo[args.petId] = { provider: args.provider, role: args.role }
+        const pet = this.world.room && this.world.room.pets ? this.world.room.pets[args.petId] : null
+        if (pet && pet.phLabel) { pet.phLabel.destroy(); pet.phLabel = null } // papel/provedor mudou: redesenha
+    }
+
     // F6: puffle aposentado: sai da sala e da lista do jogador; painéis HTML abertos (terminal, configuração) são fechados
     botRetire(args) {
         for (const overlay of document.querySelectorAll('.ph-overlay')) overlay.remove()
@@ -52,6 +87,7 @@ export default class Bots extends Plugin {
         if (pet) {
             if (pet.phBalloon) pet.phBalloon.destroy()
             if (pet.phStatus) pet.phStatus.destroy()
+            if (pet.phLabel) pet.phLabel.destroy()
             if (pet.petCard && pet.petCard.pet === pet) pet.petCard.close()
 
             // para o que pode estar pendente (caminhada, temporizador de movimento) para não tocar animação de um puffle já destruído

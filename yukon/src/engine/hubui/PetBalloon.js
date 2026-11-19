@@ -55,12 +55,36 @@ export function setPetStatus(pet, text) {
 
     if (!text) return
 
-    const label = room.add.text(pet.x, pet.y + 18, text, {
+    const label = room.add.text(pet.x, pet.y + 44, text, {
         fontFamily: 'Arial', fontSize: '18px', color: '#ffffff', backgroundColor: '#0a4b91', padding: { x: 8, y: 3 }
     })
     label.setOrigin(0.5, 0)
     label.setDepth(100000)
     pet.phStatus = label
+
+    const follow = () => label.setPosition(pet.x, pet.y + 44)
+    room.events.on('update', follow)
+    label.once('destroy', () => room.events.off('update', follow))
+}
+
+/** Rótulo fixo sob o puffle: provedor e papel do bot (ex.: "Claude Code · revisor"). */
+export function setPetLabel(pet, text) {
+    const room = pet.room
+    if (!room || !pet.active) return
+
+    if (pet.phLabel) {
+        pet.phLabel.destroy()
+        pet.phLabel = null
+    }
+
+    if (!text) return
+
+    const label = room.add.text(pet.x, pet.y + 18, text, {
+        fontFamily: 'Arial', fontSize: '16px', color: '#10243f', backgroundColor: '#dbeafe', padding: { x: 7, y: 2 }
+    })
+    label.setOrigin(0.5, 0)
+    label.setDepth(99999)
+    pet.phLabel = label
 
     const follow = () => label.setPosition(pet.x, pet.y + 18)
     room.events.on('update', follow)
