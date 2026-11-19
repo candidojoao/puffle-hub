@@ -25,6 +25,12 @@ export default function connectHubEvents(plugin, { url, token }) {
 
         if (m.type === 'status') {
             network.botStatus[m.petId] = m.status
+
+            // indicador "pensando…" enquanto o bot trabalha (não sobrescreve o "conversando com X")
+            const pet = petOf(m.petId)
+            if (pet && !pet.phTalking) {
+                setPetStatus(pet, m.status === 'working' ? 'pensando…' : m.status === 'error' ? 'erro' : null)
+            }
         } else if (m.type === 'talk') {
             const from = petOf(m.de)
             const to = petOf(m.para)
@@ -33,12 +39,12 @@ export default function connectHubEvents(plugin, { url, token }) {
 
             if (m.tipo === 'pergunta') {
                 if (from && to) showPetBalloon(from, `→ ${to.name}: ${cut(m.texto, 100)}`)
-                if (to && from) setPetStatus(to, `conversando com ${from.name}`)
-                if (from && to) setPetStatus(from, `conversando com ${to.name}`)
+                if (to && from) { setPetStatus(to, `conversando com ${from.name}`); to.phTalking = true }
+                if (from && to) { setPetStatus(from, `conversando com ${to.name}`); from.phTalking = true }
             } else {
                 if (from) showPetBalloon(from, cut(m.texto))
-                if (from) setPetStatus(from, null)
-                if (to) setPetStatus(to, null)
+                if (from) { setPetStatus(from, null); from.phTalking = false }
+                if (to) { setPetStatus(to, null); to.phTalking = false }
             }
         } else if (m.type === 'task_limit') {
             ui.prompt.showError(`Limite da tarefa entre bots atingido: ${m.motivo}`)
