@@ -8,6 +8,9 @@ import translateTexts from '@engine/hubui/ptbr' // puffle-hub
 import WaitPrompt from './prompts/WaitPrompt'
 import SavePrompt from './prompts/SavePrompt'
 
+// puffle-hub: geometria do formulário (coluna centralizada; campo de 407 px de largura)
+const FORM = { x: 760, width: 407, userY: 185, passY: 282, labelGap: 45 }
+
 
 /* START OF COMPILED CODE */
 
@@ -175,22 +178,34 @@ export default class Login extends BaseScene {
             // o hook de tradução já trocou os textos na criação: casa PT e EN
             if (child.text === "Don't have a penguin?" || child.text === 'Ainda não tem um pinguim?') child.y = 660 // fora do botão "Create a free account now"
             if (['Penguin Name:', 'Password:', 'Nome do pinguim:', 'Senha:'].includes(child.text)) this.labels.push(child)
+            // UI-01: campos numa coluna centralizada (x=760), mesma largura; o rótulo vai acima de cada um
+            if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'input') {
+                child.x = FORM.x
+                child.y = child.y === 200 ? FORM.userY : FORM.passY
+            }
         }
 
         translateTexts(this)
 
-        // puffle-hub: rótulos alinhados pela direita (origin 1), com margem até a borda esquerda do campo (625); fonte reserva explícita
-        // e o tamanho encolhe até caber na faixa livre à esquerda (PT "Nome do pinguim:" é mais largo que EN).
-        for (const label of this.labels) {
-            label.setFontFamily("'Arial Narrow', Arial, 'Liberation Sans', Helvetica, sans-serif")
-            label.setOrigin(1, 0.5)
-            label.x = 585
+        // puffle-hub (UI-01): cada rótulo fica ACIMA do seu campo, alinhado à esquerda dele; fonte reserva explícita e tamanho
+        // que encolhe até caber na largura do campo (PT "Nome do pinguim:" é mais largo que EN). Marcas e botão Entrar abaixo, centralizados.
+        const left = FORM.x - FORM.width / 2
 
-            let size = 30
+        for (const label of this.labels) {
+            const isUser = ['Penguin Name:', 'Nome do pinguim:'].includes(label.text)
+
+            label.setFontFamily("'Arial Narrow', Arial, 'Liberation Sans', Helvetica, sans-serif")
+            label.setOrigin(0, 0.5)
+            label.x = left
+            label.y = (isUser ? FORM.userY : FORM.passY) - FORM.labelGap
+
+            let size = 28
             label.setFontSize(size)
 
-            while (label.width > 300 && size > 16) label.setFontSize(--size)
+            while (label.width > FORM.width && size > 16) label.setFontSize(--size)
         }
+
+        this.checks.setPosition(FORM.x - 160, FORM.passY + 62)
 
         // Todo: change to depth component
         this.waitPrompt.depth = 1
@@ -212,8 +227,8 @@ export default class Login extends BaseScene {
             fontFamily: 'Asterisk'
         }
 
-        this.usernameInput = new TextInput(this, 815, 200, 'text', style, () => this.onLoginSubmit(), 12, false)
-        this.passwordInput = new TextInput(this, 815, 259, 'password', passwordStyle, () => this.onLoginSubmit(), 128, false)
+        this.usernameInput = new TextInput(this, FORM.x, FORM.userY, 'text', style, () => this.onLoginSubmit(), 12, false)
+        this.passwordInput = new TextInput(this, FORM.x, FORM.passY, 'password', passwordStyle, () => this.onLoginSubmit(), 128, false)
 
         this.add.existing(this.usernameInput)
         this.add.existing(this.passwordInput)
