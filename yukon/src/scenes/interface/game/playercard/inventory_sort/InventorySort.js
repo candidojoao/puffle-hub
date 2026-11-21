@@ -257,12 +257,38 @@ export default class InventorySort extends FloatingMenu {
         /* START-USER-CTR-CODE */
 
         this.initMenu()
+        this.styleRows(otherButton, other_container)
 
         /* END-USER-CTR-CODE */
     }
 
 
     /* START-USER-CODE */
+
+    // puffle-hub: o quadro "list/small_arrow" convertido é só a setinha (12x20) e os quadros hover/active são iguais ao normal.
+    // Redesenha as linhas em código: fundo claro, texto escuro, destaque sob o mouse, seta própria em "Outros".
+    styleRows(otherButton, otherContainer) {
+        const scene = this.scene
+        const rows = [...this.list, ...otherContainer.list].filter(o => o.type === 'Image' && o.frame.name.startsWith('list/small'))
+
+        otherButton.spriteName = 'list/small'
+        otherButton.gameObject.setFrame('list/small')
+        otherButton.callback = () => { otherContainer.visible = true }
+
+        rows.forEach(row => {
+            const paint = color => row.setTintFill(color)
+
+            paint(0xeef6ff)
+            row.on('pointerover', () => paint(0xa8d8ff))
+            row.on('pointerout', () => paint(0xeef6ff))
+        })
+
+        const arrow = scene.add.triangle(otherButton.gameObject.x + 124, otherButton.gameObject.y, 0, 0, 0, 16, 10, 8, 0x1a4a7a)
+        this.add(arrow)
+    }
+
+    // puffle-hub: o menu não fecha mais ao passar o mouse; só ao escolher uma opção ou clicar fora.
+    onBackOver() { }
 
     get inventory() {
         return this.parentContainer.inventory
