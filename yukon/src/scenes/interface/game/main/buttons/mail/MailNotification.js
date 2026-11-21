@@ -36,7 +36,18 @@ export default class MailNotification extends BaseContainer {
         const unreadCount = this.world.client.unreadMailCount
 
         this.visible = unreadCount > 0
-        this.count.text = unreadCount
+
+        // puffle-hub: fonte reserva explícita, "99+" no limite e tamanho que cabe dentro do selo (sem estourar sobre o ícone)
+        const badge = this.list[0]
+        const maxWidth = Math.max(16, badge.displayWidth - 14)
+
+        this.count.setFontFamily("'Burbank Small', Arial, 'Liberation Sans', Helvetica, sans-serif")
+        this.count.setFixedSize(0, 0)
+        this.count.text = unreadCount > 99 ? '99+' : String(unreadCount)
+
+        let size = 24
+        this.count.setFontSize(size)
+        while (this.count.width > maxWidth && size > 10) this.count.setFontSize(--size)
     }
 
     /* END-USER-CODE */
