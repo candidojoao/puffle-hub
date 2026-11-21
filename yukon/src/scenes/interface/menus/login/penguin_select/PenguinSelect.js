@@ -172,8 +172,9 @@ export default class PenguinSelect extends BaseScene {
             let matrix = card.penguinSmall.getWorldTransformMatrix()
 
             // Set correct mask position
-            mask.x = matrix.getX(0, 0) - (card.penguinSmall.width / 2)
-            mask.y = matrix.getY(0, 0) - (card.penguinSmall.height / 2)
+            // puffle-hub: tamanho exibido (a mídia convertida tem 741x624, não 600x196)
+            mask.x = matrix.getX(0, 0) - (card.penguinSmall.displayWidth / 2)
+            mask.y = matrix.getY(0, 0) - (card.penguinSmall.displayHeight / 2)
         }
     }
 

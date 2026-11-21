@@ -64,6 +64,10 @@ export default class PenguinSmall extends BaseContainer {
 
         this.button = penguinSmallButton
 
+        // puffle-hub (UI-02): a mídia convertida usa a mesma silhueta (741x624) nos cards grande e pequeno e ela vaza do card.
+        // O sprite vira só a área clicável (do tamanho do card, invisível) e o destaque ao passar o mouse é desenhado em código.
+        this.fitHit(penguinSmall, 600, 196, 20) // mesmo tamanho da máscara do paperDoll (600x196)
+
         let shape = scene.make.graphics()
         shape.fillRoundedRect(0, 0, 600, 196, 20)
 
@@ -75,6 +79,21 @@ export default class PenguinSmall extends BaseContainer {
 
 
     /* START-USER-CODE */
+
+    fitHit(image, width, height, radius) {
+        image.setDisplaySize(width, height)
+        image.setAlpha(0.001)
+
+        const glow = this.scene.add.graphics()
+        glow.fillStyle(0xffffff, 0.18)
+        glow.fillRoundedRect(-width / 2 + 4, -height / 2 + 4, width - 8, height - 8, radius)
+        glow.visible = false
+        this.add(glow)
+        this.moveTo(glow, this.getIndex(image))
+
+        image.on('pointerover', () => { glow.visible = true })
+        image.on('pointerout', () => { glow.visible = false })
+    }
     /* END-USER-CODE */
 }
 

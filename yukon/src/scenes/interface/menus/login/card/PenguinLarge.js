@@ -60,11 +60,30 @@ export default class PenguinLarge extends BaseContainer {
 
         this.button = penguinLargeButton
 
+        // puffle-hub (UI-02): a mídia convertida usa a mesma silhueta (741x624) nos cards grande e pequeno e ela vaza do card.
+        // O sprite vira só a área clicável (do tamanho do card, invisível) e o destaque ao passar o mouse é desenhado em código.
+        this.fitHit(penguinLarge, 488, 664, 44)
+
         /* END-USER-CTR-CODE */
     }
 
 
     /* START-USER-CODE */
+
+    fitHit(image, width, height, radius) {
+        image.setDisplaySize(width, height)
+        image.setAlpha(0.001)
+
+        const glow = this.scene.add.graphics()
+        glow.fillStyle(0xffffff, 0.18)
+        glow.fillRoundedRect(-width / 2 + 4, -height / 2 + 4, width - 8, height - 8, radius)
+        glow.visible = false
+        this.add(glow)
+        this.moveTo(glow, this.getIndex(image))
+
+        image.on('pointerover', () => { glow.visible = true })
+        image.on('pointerout', () => { glow.visible = false })
+    }
     /* END-USER-CODE */
 }
 
