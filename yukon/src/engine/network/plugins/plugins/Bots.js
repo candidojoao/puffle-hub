@@ -60,9 +60,8 @@ export default class Bots extends Plugin {
             const info = this.network.botInfo[pet.id]
 
             if (info) {
-                const names = { 'claude-code': 'Claude Code', codex: 'Codex', grok: 'Grok' }
-                const role = info.role.length > 18 ? info.role.slice(0, 17) + '…' : info.role
-                if (!pet.phLabel) setPetLabel(pet, `${names[info.provider] || info.provider} · ${role}`)
+                // puffle-hub (UI-13): o rótulo é o NOME do puffle, no mesmo estilo do nome do pinguim (provedor e papel ficam na ficha do puffle)
+                if (!pet.phLabel || pet.phLabel.text !== pet.name) setPetLabel(pet, pet.name)
                 if ((pet.phHatName || null) !== (info.hat || null)) setPetHat(pet, info.hat || null)
             } else if (!this.asked.has(pet.id)) {
                 this.asked.add(pet.id)

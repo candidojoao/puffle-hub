@@ -55,14 +55,14 @@ export function setPetStatus(pet, text) {
 
     if (!text) return
 
-    const label = room.add.text(pet.x, pet.y + 44, text, {
+    const label = room.add.text(pet.x, pet.y + 86, text, {
         fontFamily: 'Arial', fontSize: '18px', color: '#ffffff', backgroundColor: '#0a4b91', padding: { x: 8, y: 3 }
     })
     label.setOrigin(0.5, 0)
     label.setDepth(100000)
     pet.phStatus = label
 
-    const follow = () => label.setPosition(pet.x, pet.y + 44)
+    const follow = () => label.setPosition(pet.x, pet.y + 86)
     room.events.on('update', follow)
     label.once('destroy', () => room.events.off('update', follow))
 }
@@ -79,14 +79,15 @@ export function setPetLabel(pet, text) {
 
     if (!text) return
 
-    const label = room.add.text(pet.x, pet.y + 18, text, {
-        fontFamily: 'Arial', fontSize: '16px', color: '#10243f', backgroundColor: '#dbeafe', padding: { x: 7, y: 2 }
+    // puffle-hub (UI-13): mesmo estilo do nome do pinguim (PenguinLoader.nameStyle): Arial 24, preto, centralizado, sem fundo.
+    const label = room.add.text(pet.x, pet.y + 28, text, {
+        fontFamily: 'Arial', fontSize: '22px', color: '#000000', align: 'center'
     })
     label.setOrigin(0.5, 0)
     label.setDepth(99999)
     pet.phLabel = label
 
-    const follow = () => label.setPosition(pet.x, pet.y + 18)
+    const follow = () => label.setPosition(pet.x, pet.y + 28)
     room.events.on('update', follow)
     label.once('destroy', () => room.events.off('update', follow))
 }
