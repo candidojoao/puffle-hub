@@ -1,6 +1,7 @@
 import BaseContainer from '@scenes/base/BaseContainer'
 
 import TintedImage from '@engine/utils/tint/TintedImage'
+import ensureDollBase from '@engine/hubui/dollBase' // puffle-hub
 
 // Slots ordered by depth
 const slots = ['photo', 'color', 'feet', 'body', 'neck', 'face', 'head', 'hand', 'flag']
@@ -30,8 +31,12 @@ export default class PaperDoll extends BaseContainer {
 
         /* START-USER-CTR-CODE */
 
+        // puffle-hub (UI-16): pinguim-base desenhado em código no lugar do quadro convertido (um pinguim de gelo)
+        ensureDollBase(scene)
+        paperdoll.setTexture('ph-doll-front')
+
         // Tinted body
-        this.body = new TintedImage(scene, 0, 0, 'main', 'paperdoll/body')
+        this.body = new TintedImage(scene, 0, 0, 'ph-doll-body')
         this.body.tint = this.crumbs.colors[0]
 
         scene.add.existing(this.body)
