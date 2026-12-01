@@ -152,6 +152,19 @@ export default class PenguinLogin extends BaseScene {
     create(data) {
         this._create()
 
+        // puffle-hub (UI-03): o atlas convertido traz o painel "note" com 708x584, que cobria o botão Entrar e os links.
+        // A arte original do bilhete não existe aqui (o painel é só um retângulo azul): esconde.
+        for (const child of this.children.list) {
+            if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'note') child.visible = false
+
+            // os botões "Esqueceu a senha?" e "Esquecer meu pinguim" ficavam 26 px à direita do texto e menores que ele
+            if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name.startsWith('small-button') && child.x === 955) {
+                child.x = 929
+                child.setScale(1.5, 0.7)
+            }
+            if (child.text && child.style && child.style.fixedWidth === 300) child.setAlign('center')
+        }
+
         this.network.lastLoginScene = 'PenguinLogin'
 
         // Todo: change to depth component
