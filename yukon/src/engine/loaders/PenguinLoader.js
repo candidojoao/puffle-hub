@@ -30,12 +30,14 @@ export default class PenguinLoader {
 
     addShadow(penguin) {
         let shadow = penguin.room.add.image(0, 0, 'penguin_base', 'shadow')
+        shadow.setDisplaySize(112, 28) // puffle-hub (UI-14): o quadro convertido tem 284x64 (elipse enorme); tamanho original ~112x28
 
         penguin.addAt(shadow, 0)
     }
 
     addRing(penguin) {
         let ring = penguin.room.add.image(0, 0, 'penguin_base', 'ring')
+        ring.setDisplaySize(112, 28) // puffle-hub (UI-14): idem, anel pequeno sob o próprio pinguim
 
         penguin.addAt(ring, 0)
     }

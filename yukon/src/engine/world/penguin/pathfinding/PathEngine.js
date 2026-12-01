@@ -18,11 +18,14 @@ export default class PathEngine {
      * @param {object} penguin - Penguin object
      */
     static setStartPos(penguin) {
+        // puffle-hub: (0,0) é o valor "sem posição" (join_igloo e salas sem spawn); nunca é aceito como ponto de nascimento.
+        // Testado ANTES do clamp: clampX/clampY transformam (0,0) em (30,30), que numa sala sem física parecia válido.
+        const unset = this.isUnset(penguin)
+
         penguin.x = this.clampX(penguin.x)
         penguin.y = this.clampY(penguin.y)
 
-        // puffle-hub: (0,0) é o valor "sem posição" do join_igloo; nunca é aceito como ponto de nascimento.
-        if (!this.isUnset(penguin) && !this.isBlocked(penguin)) return
+        if (!unset && !this.isBlocked(penguin)) return
 
         const room = this.getSpawn(penguin)
 
