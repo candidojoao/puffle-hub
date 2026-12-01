@@ -4,6 +4,7 @@ import { Button, Interactive } from '@components/components'
 
 import IglooButton from './igloo_button/IglooButton'
 import IglooItem from './igloo_item/IglooItem'
+import { stickyNote } from '@engine/hubui/mapArt' // puffle-hub
 
 
 /* START OF COMPILED CODE */
@@ -432,6 +433,10 @@ export default class IglooMap extends BaseContainer {
         /* START-USER-CTR-CODE */
 
         username.text = this.world.client.penguin.username
+
+        // puffle-hub (UI-11): a nota da arte tem o texto em inglês; no modo de iglus usa uma nota própria em português
+        igloo_note.visible = false
+        this.add(stickyNote(scene, igloo_note.x + 20, igloo_note.y + 10, 'Clique em um iglu para visitar'))
 
         this.tween = scene.tweens.add({
             targets: this.spinner,

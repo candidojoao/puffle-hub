@@ -6,6 +6,7 @@ import Button from "../../../components/Button";
 import ShowHint from "../../../components/ShowHint";
 import IglooMap from "./igloo_map/IglooMap";
 /* START-USER-IMPORTS */
+import { featherEdges, cleanMapBackground } from '@engine/hubui/mapArt' // puffle-hub
 /* END-USER-IMPORTS */
 
 export default class Map extends BaseDynamicWidget {
@@ -248,6 +249,15 @@ export default class Map extends BaseDynamicWidget {
         this.iglooMap = iglooMap;
 
         /* START-USER-CTR-CODE */
+
+        // puffle-hub (UI-11): o quadro "bg" traz retângulos fantasmas; usa a cópia limpa
+        bg.setTexture(cleanMapBackground(scene, 'map', 'bg', 'ph-map-bg'))
+        // o quadro "mountains" tem céu opaco e bordas retas; esmaece as bordas para fundir com o fundo.
+        mountains.setTexture(featherEdges(scene, 'map', 'mountains', 'ph-map-mountains', { l: 140, r: 140, t: 110, b: 60 }))
+        // A nota "CLICK AN IGLOO TO VISIT" (arte em inglês) só faz sentido no modo de iglus: aqui fica escondida.
+        note.visible = false
+        note.disableInteractive()
+
         /* END-USER-CTR-CODE */
     }
 
