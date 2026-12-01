@@ -172,6 +172,10 @@ export default class PlayerCard extends BaseWidget {
         // Active player id
         this.id = null
 
+        // puffle-hub (UI-08): selo de membro menor, no canto superior esquerdo do card (como no original)
+        badge.setScale(0.7)
+        badge.setPosition(-168, -250)
+
         // puffle-hub: seção "Conexões" (F1), só no card do próprio pinguim
         this.connectionsButton = scene.add.text(0, -200, 'Conexões', {
             fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold', color: '#10243f', backgroundColor: '#ffd23f', padding: { x: 12, y: 4 }
