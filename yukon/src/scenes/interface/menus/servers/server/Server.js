@@ -1,6 +1,7 @@
 import BaseContainer from '@scenes/base/BaseContainer'
 
 import { Button } from '@components/components'
+import ensureServerIcons from '@engine/hubui/serverIcons' // puffle-hub
 
 
 /* START OF COMPILED CODE */
@@ -101,7 +102,12 @@ export default class Server extends BaseContainer {
         // puffle-hub: os quadros convertidos (specs/00-assets.md) têm tamanho de botão; a linha vira uma faixa e os
         // indicadores viram ícones pequenos. setDisplaySize mantém a proporção ao trocar de quadro (mesmo tamanho).
         server.setDisplaySize(708, 66)
-        for (const bar of bars) bar.setDisplaySize(38, 40)
+        // UI-04: os ícones do atlas são quadrados vazios; troca por texturas desenhadas em código (serverIcons.js)
+        ensureServerIcons(scene)
+        buddy.setTexture('ph-friends')
+        safe.setTexture('ph-safe')
+        full.setTexture('ph-full')
+        for (const bar of bars) bar.setTexture('ph-bar-empty').setDisplaySize(38, 40)
         for (const icon of [buddy, safe, full]) icon.setDisplaySize(44, 44)
 
         /* END-USER-CTR-CODE */
@@ -112,9 +118,8 @@ export default class Server extends BaseContainer {
 
     setPopulation(population) {
         for (let [index, bar] of this.bars.entries()) {
-            let frame = (index + 1 <= population) ? 'bar_full' : 'bar_empty'
-
-            bar.setFrame(frame)
+            bar.setTexture(index + 1 <= population ? 'ph-bar-full' : 'ph-bar-empty') // puffle-hub: ver Server ctor
+            bar.setDisplaySize(38, 40)
 
             this.full.visible = population >= 6
         }

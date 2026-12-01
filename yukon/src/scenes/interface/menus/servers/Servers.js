@@ -2,6 +2,7 @@ import BaseScene from '@scenes/base/BaseScene'
 
 import Server from './server/Server'
 import translateTexts from '@engine/hubui/ptbr' // puffle-hub
+import ensureServerIcons from '@engine/hubui/serverIcons' // puffle-hub
 
 
 /* START OF COMPILED CODE */
@@ -71,8 +72,11 @@ export default class Servers extends BaseScene {
         translateTexts(this)
 
         // puffle-hub: ícones da legenda convertidos com tamanho de botão -> 44x44
+        ensureServerIcons(this)
+        const legend = { safe_small: 'ph-safe', bar_full_small: 'ph-bar-full', online_small: 'ph-friends' }
         for (const child of this.children.list) {
-            if (child.texture && child.texture.key === 'servers' && ['safe_small', 'bar_full_small', 'online_small'].includes(child.frame.name)) {
+            if (child.texture && child.texture.key === 'servers' && legend[child.frame.name]) {
+                child.setTexture(legend[child.frame.name])
                 child.setDisplaySize(44, 44)
             }
         }
