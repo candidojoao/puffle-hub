@@ -7,6 +7,7 @@ const CLI = ['claude-code', 'codex']
 
 export default function openConnectionsPanel(game, network) {
     let providers = []
+    let editingKey = false // Grok: mostra o campo da chave só quando não há chave salva ou ao trocar
     let close = () => {}
     const list = el('div', { class: 'ph-providers' })
     const msg = el('div', { class: 'ph-msg' })
@@ -37,8 +38,16 @@ export default function openConnectionsPanel(game, network) {
                     el('button', { class: 'ph-btn small', onclick: () => test(p.provider) }, 'Testar'))
             }
             if (p.provider === 'grok') {
-                const key = el('input', { type: 'password', placeholder: 'chave da API da xAI', style: 'width:170px;padding:3px 6px' })
-                row.append(key, el('button', { class: 'ph-btn small', onclick: () => saveKey(key) }, 'Salvar'))
+                if (p.status === 'conectado' && !editingKey) {
+                    // chave já salva: mesma aparência dos outros provedores, sem o campo de senha
+                    row.append(
+                        el('button', { class: 'ph-btn small', onclick: () => { editingKey = true; render() } }, 'Trocar chave'),
+                        el('button', { class: 'ph-btn small', onclick: () => test(p.provider) }, 'Testar'))
+                } else {
+                    const key = el('input', { type: 'password', placeholder: 'chave da API da xAI', style: 'width:170px;padding:3px 6px' })
+                    row.append(key, el('button', { class: 'ph-btn small', onclick: () => saveKey(key) }, 'Salvar'))
+                    if (editingKey) row.append(el('button', { class: 'ph-btn small', onclick: () => { editingKey = false; render() } }, 'Cancelar'))
+                }
             }
             const detail = el('div', { class: 'ph-sub', style: 'flex-basis:100%;margin:0;font-size:12px' }, p.detail || '')
             row.style.flexWrap = 'wrap'
@@ -87,6 +96,7 @@ export default function openConnectionsPanel(game, network) {
         network.events.once('provider_key', args => {
             input.value = ''
             msg.textContent = args.error || 'Chave salva no Hub.'
+            if (!args.error) editingKey = false
             load()
         })
         network.send('provider_key', { provider: 'grok', apiKey })

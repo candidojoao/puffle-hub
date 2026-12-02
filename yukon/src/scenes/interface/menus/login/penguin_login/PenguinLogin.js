@@ -7,6 +7,7 @@ import Checks from '../checks/Checks'
 import PenguinLarge from '../card/PenguinLarge'
 import WaitPrompt from '../prompts/WaitPrompt'
 import SavePrompt from '../prompts/SavePrompt'
+import addHomeButton from '@engine/hubui/homeButton' // puffle-hub
 
 /* START OF COMPILED CODE */
 
@@ -166,6 +167,9 @@ export default class PenguinLogin extends BaseScene {
         }
 
         this.network.lastLoginScene = 'PenguinLogin'
+
+        // puffle-hub: botão para voltar à tela inicial (o menu só oferecia "entrar com outro pinguim")
+        addHomeButton(this)
 
         // Todo: change to depth component
         this.waitPrompt.depth = 1

@@ -13,7 +13,7 @@ export const HUB_STRINGS = {
     plaza_hint: 'Praça',
     rink_hint: 'Pista de Gelo',
     forest_hint: 'Floresta',
-    cove_hint: 'Enseada',
+    cove_hint: 'Prainha',
     shack_hint: 'Cabana da Mina',
     lodge_hint: 'Cabana de Esqui',
     berg_hint: 'Iceberg',
