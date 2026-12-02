@@ -38,7 +38,15 @@ export default class ClientController {
         this.emoteKeyPressed = false
 
         // Input
-        this.keys = this.crumbs.quick_keys.keys
+        // puffle-hub: atalhos próprios (o crumbs convertido traz a tabela de teclas vazia). D dança, S senta virado para o mouse,
+        // W acena, T joga uma bola de neve na direção do mouse.
+        this.keys = {
+            ...this.crumbs.quick_keys.keys,
+            d: { action: 'send_frame', value: 26 },
+            s: { action: 'send_sit' },
+            w: { action: 'send_wave' },
+            t: { action: 'throw_snowball' }
+        }
         this.emotes = this.crumbs.quick_keys.emotes
 
         this.keyActions = {
@@ -47,6 +55,7 @@ export default class ClientController {
             'send_sit': () => this.sendSit(this.input.mousePointer),
 
             'show_crosshair': () => this.showCrosshair(),
+            'throw_snowball': () => this.sendSnowball(this.input.mousePointer.x, this.input.mousePointer.y),
 
             'emote_key': () => this.emoteKeyPressed = true,
             'send_emote': (id) => this.sendEmote(id),
@@ -147,6 +156,11 @@ export default class ClientController {
     }
 
     onKeyDown(event) {
+        // puffle-hub: não dispara atalhos enquanto o jogador digita (chat, terminal, campos HTML) nem com Ctrl/Alt/Cmd (Ctrl+W, Ctrl+S...)
+        const target = event.target
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return
+        if (event.ctrlKey || event.altKey || event.metaKey) return
+
         let key = event.key.toLowerCase()
 
         if (this.emoteKeyPressed) {
