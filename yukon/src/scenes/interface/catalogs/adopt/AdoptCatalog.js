@@ -556,11 +556,8 @@ export default class AdoptCatalog extends BookContainer {
 
         /* START-USER-CTR-CODE */
 
-        // puffle-hub: as dobras de fechar/avançar/voltar ficavam dentro da página, por cima das ilustrações; vão para os cantos do livro
-        closeRight.x += 48
-        pageRight.x += 48
-        pageRight.y += 62
-        pageLeft.y += 62
+        // puffle-hub: posição das dobras como no catálogo do jogo atual (medida no cliente do CDN, relativa ao livro): 8 px mais alto
+        buttons.setPosition(192, 33)
 
         /* END-USER-CTR-CODE */
     }

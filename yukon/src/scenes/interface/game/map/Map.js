@@ -1,13 +1,12 @@
-/* START OF COMPILED CODE */
-
+// puffle-hub: mapa da ilha no layout do jogo atual (atlas "map" do CDN): moldura de papel branca, iceberg e praia clicáveis,
+// botão de fechar no canto superior direito. Escrito à mão a partir das posições medidas (não vem do Phaser Editor; o antigo
+// Map.scene deste diretório ficou desatualizado). Os hotspots usam o próprio quadro com hit pixel-perfect e o quadro "-hover".
 import BaseDynamicWidget from "../../../base/BaseDynamicWidget";
 import Interactive from "../../../components/Interactive";
 import Button from "../../../components/Button";
+import SimpleButton from "../../../components/SimpleButton";
 import ShowHint from "../../../components/ShowHint";
 import IglooMap from "./igloo_map/IglooMap";
-/* START-USER-IMPORTS */
-import { featherEdges, cleanMapBackground } from '@engine/hubui/mapArt' // puffle-hub
-/* END-USER-IMPORTS */
 
 export default class Map extends BaseDynamicWidget {
 
@@ -17,264 +16,186 @@ export default class Map extends BaseDynamicWidget {
         /** @type {IglooMap} */
         this.iglooMap;
 
+        const add = (obj, parent = this) => { parent.add(obj); return obj }
+        const image = (x, y, frame, parent) => add(scene.add.image(x, y, 'map', frame), parent)
+        const sprite = (x, y, frame, parent) => add(scene.add.sprite(x, y, 'map', frame), parent)
 
-        // block
-        const block = scene.add.rectangle(0, 0, 1520, 960);
-        block.isFilled = true;
-        block.fillColor = 0;
-        block.fillAlpha = 0.2;
-        this.add(block);
+        // fundo escurecido que bloqueia cliques no jogo
+        const block = add(scene.add.rectangle(0, 0, 1520, 960))
+        block.setOrigin(0.5)
+        block.isFilled = true
+        block.fillColor = 0
+        block.fillAlpha = 0.2
+        new Interactive(block)
 
-        // bg
-        const bg = scene.add.image(0, -35, "map", "bg");
-        bg.setOrigin(0.5, 0.5007429420505201);
-        this.add(bg);
+        const bg = image(4, -8, 'bg')
+        new Interactive(bg)
 
-        // dojo
-        const dojo = scene.add.image(69, -310, "map", "dojo");
-        dojo.setOrigin(0.5038759689922481, 0.5056179775280899);
-        this.add(dojo);
+        // camadas de cenário (animações em laço)
+        const waterfall = sprite(33, -173, 'waterfall0001')
+        const bergSprite = sprite(654, -41, 'berg0001')
+        image(254, 9, 'island2')
+        image(-185, 57, 'island7')
 
-        // mountains
-        const mountains = scene.add.image(29, -276, "map", "mountains");
-        this.add(mountains);
+        // montanha (hotspot) + teleférico
+        const mtnBox = add(scene.add.container(-408, -138))
+        const mtn = image(0, 0, 'mtn/mtn', mtnBox)
+        const skilift = sprite(-32, 12, 'mtn/skilift0001', mtnBox)
 
-        // island
-        const island = scene.add.image(-12, -30, "map", "island");
-        island.setOrigin(0.5005417118093174, 0.5);
-        this.add(island);
+        image(-601, 40, 'island6')
+        image(-441, 112, 'island5')
+        image(-524, 233, 'island4')
+        image(230, 51, 'island3')
+        image(531, 187, 'covestairs')
+        image(159, 249, 'island1')
+        const courtyard = image(153, -185, 'courtyard')
+        const shack = image(412, -6, 'shack')
+        const village = image(-364, -35, 'village')
+        village.setOrigin(0.5, 0.31541190082154064)
+        const dock = sprite(-416, 291, 'dock0001')
 
-        // mtn
-        const mtn = scene.add.image(-232, -256, "map", "mtn");
-        this.add(mtn);
+        // pista de gelo (variação de futebol)
+        const rinkBox = add(scene.add.container(-129, -42))
+        const rink = image(0, 0, 'rinkVariations/soccer/button', rinkBox)
+        const rinkAnim = sprite(-2, 21, 'rinkVariations/soccer/anim0001', rinkBox)
 
-        // village
-        const village = scene.add.image(-181, -179, "map", "village");
-        village.setOrigin(0.503030303030303, 0.5041322314049587);
-        this.add(village);
+        // fortes de neve
+        const fortsBox = add(scene.add.container(7, 49))
+        const blueFlag = sprite(20, -32, 'forts/blueflag0001', fortsBox)
+        const forts = image(0, 0, 'forts/forts', fortsBox)
+        const redFlag = sprite(-30, -1, 'forts/redflag0001', fortsBox)
 
-        // beach
-        const beach = scene.add.image(-390, -94, "map", "beach");
-        this.add(beach);
+        // centro
+        const townBox = add(scene.add.container(-194, 93))
+        const town = image(0, 0, 'town/town', townBox)
+        const lights = sprite(-1, -30, 'town/lights0001', townBox)
 
-        // dock
-        const dock = scene.add.image(-370, 114, "map", "dock");
-        dock.setOrigin(0.5, 0.5037037037037037);
-        this.add(dock);
+        const plaza = image(239, 70, 'plaza')
+        const forest = image(400, 131, 'forest')
+        const beach = image(-673, 125, 'beach')
+        beach.setOrigin(0.41495930790544905, 0.330102686573007)
+        image(-186, 31, 'rink-trees')
+        const cove = image(636, 180, 'cove')
+        image(602, 216, 'logs')
+        const campfire = sprite(602, 223, 'campfire0001')
+        const igloos = image(-142, 261, 'igloos')
+        const welcome = image(65, 170, 'welcome')
+        image(83, 244, 'welcome-trees')
 
-        // town
-        const town = scene.add.image(-128, 22, "map", "town");
-        this.add(town);
+        // moldura de papel branca em volta do mapa
+        const frame = add(scene.add.container(-722, 440))
+        for (const [x, y, w, h] of [[0, 0, 11, 880], [1463, 0, 11, 880], [1463, -876, 1474, 11], [1463, 0, 1474, 11]]) {
+            const bar = scene.add.rectangle(x, y, w, h)
+            bar.setOrigin(1, 1)
+            bar.isFilled = true
+            frame.add(bar)
+        }
 
-        // forts
-        const forts = scene.add.image(78, 30, "map", "forts");
-        forts.setOrigin(0.5045045045045045, 0.5045871559633027);
-        this.add(forts);
+        // fechar: canto superior direito do papel
+        const closeButton = add(scene.add.image(691, -400, 'main', 'grey-button'))
+        add(scene.add.image(691, -402, 'main', 'grey-x'))
 
-        // igloo
-        const igloo = scene.add.image(201, 141, "map", "igloo");
-        this.add(igloo);
+        const iglooMap = new IglooMap(scene, 0, 0)
+        iglooMap.visible = false
+        this.add(iglooMap)
 
-        // plaza
-        const plaza = scene.add.image(264, 22, "map", "plaza");
-        plaza.setOrigin(0.5, 0.5038167938931297);
-        this.add(plaza);
+        // ---- comportamentos ----
+        const hotspot = (obj, spriteName, callback, hint, extra = {}) => {
+            const btn = new Button(obj)
+            btn.spriteName = spriteName
+            btn.callback = callback
+            btn.pixelPerfect = true
+            if (extra.over) btn.hoverCallback = extra.over
+            if (extra.out) btn.hoverOutCallback = extra.out
+            if (hint) new ShowHint(obj).text = hint
+            return btn
+        }
 
-        // rink
-        const rink = scene.add.image(52, -98, "map", "rink");
-        rink.setOrigin(0.5023041474654378, 0.5);
-        this.add(rink);
+        // animações em laço: [sprite, prefixo, último quadro, taxa]
+        const loops = [[waterfall, 'waterfall', 30, 24], [bergSprite, 'berg', 75, 24], [campfire, 'campfire', 12, 12], [skilift, 'mtn/skilift', 494, 24],
+            [rinkAnim, 'rinkVariations/soccer/anim', 30, 24]]
+        for (const [obj, key, end, frameRate] of loops) this.loopAnim(scene, obj, key, end, frameRate)
 
-        // forest
-        const forest = scene.add.image(291, -84, "map", "forest");
-        forest.setOrigin(0.5027027027027027, 0.5057471264367817);
-        this.add(forest);
+        // animações ao passar o mouse
+        const hover = (obj, key, end, frameRate = 24) => {
+            const anim = this.makeAnim(scene, key, end, frameRate)
+            return {
+                over: () => obj.play(anim),
+                out: () => { obj.anims.stop(); obj.setFrame(`${key}0001`) }
+            }
+        }
+        const lightsHover = hover(lights, 'town/lights', 270)
+        const blueHover = hover(blueFlag, 'forts/blueflag', 28)
+        const redHover = hover(redFlag, 'forts/redflag', 28)
+        const dockHover = hover(dock, 'dock', 96)
 
-        // cove
-        const cove = scene.add.image(334, -169, "map", "cove");
-        cove.setOrigin(0.5, 0.5058823529411764);
-        this.add(cove);
+        hotspot(mtn, 'mtn/mtn', () => this.onRoomClick(230), 'mtn_hint')
+        hotspot(courtyard, 'courtyard', () => this.onRoomClick(321), 'courtyard_hint')
+        hotspot(shack, 'shack', () => this.onRoomClick(807), 'shack_hint')
+        hotspot(village, 'village', () => this.onRoomClick(200), 'village_hint')
+        hotspot(rink, 'rinkVariations/soccer/button', () => this.onRoomClick(802), 'rink_hint')
+        hotspot(forts, 'forts/forts', () => this.onRoomClick(801), 'forts_hint', {
+            over: () => { blueHover.over(); redHover.over() }, out: () => { blueHover.out(); redHover.out() }
+        })
+        hotspot(town, 'town/town', () => this.onRoomClick(100), 'town_hint', { over: lightsHover.over, out: lightsHover.out })
+        hotspot(plaza, 'plaza', () => this.onRoomClick(300), 'plaza_hint')
+        hotspot(forest, 'forest', () => this.onRoomClick(809), 'forest_hint')
+        hotspot(beach, 'beach', () => this.onRoomClick(400), 'beach_hint')
+        hotspot(cove, 'cove', () => this.onRoomClick(810), 'cove_hint')
+        hotspot(igloos, 'igloos', () => this.iglooMap.show(), 'igloos_hint')
+        hotspot(welcome, 'welcome', () => {}, 'welcome_hint')
 
-        // mine
-        const mine = scene.add.image(168, -214, "map", "mine");
-        mine.setOrigin(0.5042016806722689, 0.5);
-        this.add(mine);
+        // doca (sem quadro de hover): só a animação e o clique
+        const dockButton = new SimpleButton(dock)
+        dockButton.pixelPerfect = true
+        dockButton.callback = () => this.onRoomClick(800)
+        dockButton.hoverCallback = dockHover.over
+        dockButton.hoverOutCallback = dockHover.out
+        new ShowHint(dock).text = 'dock_hint'
 
-        // berg
-        const berg = scene.add.image(402, -210, "map", "berg");
-        this.add(berg);
+        // iceberg (sem quadro de hover)
+        const bergButton = new SimpleButton(bergSprite)
+        bergButton.pixelPerfect = true
+        bergButton.callback = () => this.onRoomClick(805)
+        new ShowHint(bergSprite).text = 'berg_hint'
 
-        // note
-        const note = scene.add.image(419, 242, "map", "note");
-        note.setOrigin(0.5017667844522968, 0.5);
-        this.add(note);
+        const closeBtn = new Button(closeButton)
+        closeBtn.spriteName = 'grey-button'
+        closeBtn.callback = () => this.close()
+        closeBtn.activeFrame = true
 
-        // grey_button
-        const grey_button = scene.add.image(483, -333, "main", "grey-button");
-        this.add(grey_button);
-
-        // grey_x
-        const grey_x = scene.add.image(483, -335, "main", "grey-x");
-        this.add(grey_x);
-
-        // iglooMap
-        const iglooMap = new IglooMap(scene, 0, 0);
-        iglooMap.visible = false;
-        this.add(iglooMap);
-
-        // block (components)
-        new Interactive(block);
-
-        // bg (components)
-        new Interactive(bg);
-
-        // dojo (components)
-        const dojoButton = new Button(dojo);
-        dojoButton.spriteName = "dojo";
-        dojoButton.callback = () => this.onRoomClick(321);
-        dojoButton.activeFrame = false;
-        const dojoShowHint = new ShowHint(dojo);
-        dojoShowHint.text = "dojoext_hint";
-
-        // mtn (components)
-        const mtnButton = new Button(mtn);
-        mtnButton.spriteName = "mtn";
-        mtnButton.callback = () => this.onRoomClick(230);
-        mtnButton.activeFrame = false;
-        const mtnShowHint = new ShowHint(mtn);
-        mtnShowHint.text = "mtn_hint";
-
-        // village (components)
-        const villageButton = new Button(village);
-        villageButton.spriteName = "village";
-        villageButton.callback = () => this.onRoomClick(200);
-        villageButton.activeFrame = false;
-        const villageShowHint = new ShowHint(village);
-        villageShowHint.text = "village_hint";
-
-        // beach (components)
-        const beachButton = new Button(beach);
-        beachButton.spriteName = "beach";
-        beachButton.callback = () => this.onRoomClick(400);
-        beachButton.activeFrame = false;
-        const beachShowHint = new ShowHint(beach);
-        beachShowHint.text = "beach_hint";
-
-        // dock (components)
-        const dockButton = new Button(dock);
-        dockButton.spriteName = "dock";
-        dockButton.callback = () => this.onRoomClick(800);
-        dockButton.activeFrame = false;
-        const dockShowHint = new ShowHint(dock);
-        dockShowHint.text = "dock_hint";
-
-        // town (components)
-        const townButton = new Button(town);
-        townButton.spriteName = "town";
-        townButton.callback = () => this.onRoomClick(100);
-        townButton.activeFrame = false;
-        const townShowHint = new ShowHint(town);
-        townShowHint.text = "town_hint";
-
-        // forts (components)
-        const fortsButton = new Button(forts);
-        fortsButton.spriteName = "forts";
-        fortsButton.callback = () => this.onRoomClick(801);
-        fortsButton.activeFrame = false;
-        const fortsShowHint = new ShowHint(forts);
-        fortsShowHint.text = "forts_hint";
-
-        // igloo (components)
-        const iglooButton = new Button(igloo);
-        iglooButton.spriteName = "igloo";
-        iglooButton.callback = () => this.iglooMap.show();
-        iglooButton.activeFrame = false;
-        const iglooShowHint = new ShowHint(igloo);
-        iglooShowHint.text = "igloos_hint";
-
-        // plaza (components)
-        const plazaButton = new Button(plaza);
-        plazaButton.spriteName = "plaza";
-        plazaButton.callback = () => this.onRoomClick(300);
-        plazaButton.activeFrame = false;
-        const plazaShowHint = new ShowHint(plaza);
-        plazaShowHint.text = "plaza_hint";
-
-        // rink (components)
-        const rinkButton = new Button(rink);
-        rinkButton.spriteName = "rink";
-        rinkButton.callback = () => this.onRoomClick(802);
-        rinkButton.activeFrame = false;
-        const rinkShowHint = new ShowHint(rink);
-        rinkShowHint.text = "rink_hint";
-
-        // forest (components)
-        const forestButton = new Button(forest);
-        forestButton.spriteName = "forest";
-        forestButton.callback = () => this.onRoomClick(809);
-        forestButton.activeFrame = false;
-        const forestShowHint = new ShowHint(forest);
-        forestShowHint.text = "forest_hint";
-
-        // cove (components)
-        const coveButton = new Button(cove);
-        coveButton.spriteName = "cove";
-        coveButton.callback = () => this.onRoomClick(810);
-        coveButton.activeFrame = false;
-        const coveShowHint = new ShowHint(cove);
-        coveShowHint.text = "cove_hint";
-
-        // mine (components)
-        const mineButton = new Button(mine);
-        mineButton.spriteName = "mine";
-        mineButton.callback = () => this.onRoomClick(807);
-        mineButton.activeFrame = false;
-        const mineShowHint = new ShowHint(mine);
-        mineShowHint.text = "shack_hint";
-
-        // berg (components)
-        const bergButton = new Button(berg);
-        bergButton.spriteName = "berg";
-        bergButton.callback = () => this.onRoomClick(805);
-        bergButton.activeFrame = false;
-
-        // note (components)
-        new Interactive(note);
-
-        // grey_button (components)
-        const grey_buttonButton = new Button(grey_button);
-        grey_buttonButton.spriteName = "grey-button";
-        grey_buttonButton.callback = () => this.close();
-
-        this.iglooMap = iglooMap;
-
-        /* START-USER-CTR-CODE */
-
-        // puffle-hub (UI-11): o quadro "bg" traz retângulos fantasmas; usa a cópia limpa
-        bg.setTexture(cleanMapBackground(scene, 'map', 'bg', 'ph-map-bg'))
-        // o quadro "mountains" tem céu opaco e bordas retas; esmaece as bordas para fundir com o fundo.
-        mountains.setTexture(featherEdges(scene, 'map', 'mountains', 'ph-map-mountains', { l: 140, r: 140, t: 110, b: 60 }))
-        // A nota "CLICK AN IGLOO TO VISIT" (arte em inglês) só faz sentido no modo de iglus: aqui fica escondida.
-        note.visible = false
-        note.disableInteractive()
-
-        /* END-USER-CTR-CODE */
+        this.iglooMap = iglooMap
     }
 
+    makeAnim(scene, key, end, frameRate) {
+        const animKey = `map/${key}`
 
-    /* START-USER-CODE */
+        if (!scene.anims.exists(animKey)) {
+            const frames = []
+            const pad = Phaser.Utils.String.Pad
+
+            for (let i = 1; i <= end; i++) {
+                const name = `${key}${pad(i, 4, '0', 1)}`
+                if (scene.textures.getFrame('map', name)) frames.push({ key: 'map', frame: name })
+            }
+
+            scene.anims.create({ key: animKey, frames, frameRate, repeat: -1 })
+        }
+
+        return animKey
+    }
+
+    loopAnim(scene, obj, key, end, frameRate) {
+        obj.play(this.makeAnim(scene, key, end, frameRate))
+    }
 
     onRoomClick(id) {
         const room = this.crumbs.rooms[id]
 
-        if (this.world.room.key === room.key) {
+        if (!room || this.world.room.key === room.key) {
             return
         }
 
         this.world.client.sendJoinRoom(id, room.key, room.x, room.y, 80)
     }
-
-    /* END-USER-CODE */
 }
-
-/* END OF COMPILED CODE */

@@ -16,7 +16,9 @@ export const HUB_STRINGS = {
     cove_hint: 'Enseada',
     shack_hint: 'Cabana da Mina',
     lodge_hint: 'Cabana de Esqui',
-    berg_hint: 'Iceberg'
+    berg_hint: 'Iceberg',
+    courtyard_hint: 'Pátio do Dojo',
+    welcome_hint: 'Boas-vindas'
 }
 
 const PT = {
