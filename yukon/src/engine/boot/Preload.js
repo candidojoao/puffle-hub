@@ -22,6 +22,10 @@ export default class Preload extends BaseScene {
 
         this.load.pack('preload', 'assets/media/preload/preload-pack.json')
 
+        // puffle-hub (UI-16): pinguim-base do player card (arte local em assets/media/ph, fora do git); se faltar, vale o desenho em código
+        this.load.image('ph-doll-art-body', 'assets/media/ph/doll-body.png')
+        this.load.image('ph-doll-art-front', 'assets/media/ph/doll-front.png')
+
         this.scene.add('Start', Start)
         this.scene.add('Login', Login)
         this.scene.add('PenguinSelect', PenguinSelect)

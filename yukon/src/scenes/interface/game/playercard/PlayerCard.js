@@ -4,6 +4,7 @@ import BaseWidget from "../../../base/BaseWidget";
 import DraggableContainer from "../../../components/DraggableContainer";
 import Interactive from "../../../components/Interactive";
 import PaperDoll from "./paperdoll/PaperDoll";
+import ensureCardPanel, { PANEL, ensureStampIcon } from "@engine/hubui/cardPanel"; // puffle-hub
 import Buttons from "./buttons/Buttons";
 import Button from "../../../components/Button";
 import InventorySort from "./inventory_sort/InventorySort";
@@ -172,13 +173,29 @@ export default class PlayerCard extends BaseWidget {
         // Active player id
         this.id = null
 
+        // puffle-hub (UI-16): painel interno escuro atrás do boneco, como no card original
+        const cardPanel = scene.add.image(0, 0, ensureCardPanel(scene)).setOrigin(0.5)
+        cardPanel.setPosition(PANEL.x + PANEL.w / 2, PANEL.y + PANEL.h / 2)
+        this.addAt(cardPanel, this.getIndex(paperDoll))
+        this.cardPanel = cardPanel
+
+        // puffle-hub (UI-16): linhas de moedas e carimbos como no card original (ícone à esquerda, texto ao lado)
+        card_coin.setPosition(-146, -22)
+        coins.setOrigin(0, 0.5); coins.setPosition(-118, -22)
+        coins.setStyle({ align: 'left', color: '#0e1a40', fixedWidth: 260, fontFamily: 'Arial', fontSize: '22px' })
+        const stampIcon = scene.add.image(-146, 24, ensureStampIcon(scene))
+        const stampText = scene.add.text(-118, 24, 'Seus carimbos: 0', { align: 'left', color: '#0e1a40', fixedWidth: 260, fontFamily: 'Arial', fontSize: '22px' })
+        stampText.setOrigin(0, 0.5)
+        stats.add(stampIcon)
+        stats.add(stampText)
+
         // puffle-hub (UI-08): selo de membro menor, no canto superior esquerdo do card (como no original)
         badge.setScale(0.7)
         badge.setPosition(-168, -250)
 
         // puffle-hub: seção "Conexões" (F1), só no card do próprio pinguim
-        this.connectionsButton = scene.add.text(0, -200, 'Conexões', {
-            fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold', color: '#10243f', backgroundColor: '#ffd23f', padding: { x: 12, y: 4 }
+        this.connectionsButton = scene.add.text(140, 279, 'Conexões', {
+            fontFamily: 'Arial', fontSize: '18px', fontStyle: 'bold', color: '#10243f', backgroundColor: '#ffd23f', padding: { x: 12, y: 4 }
         })
         this.connectionsButton.setOrigin(0.5)
         this.connectionsButton.visible = false

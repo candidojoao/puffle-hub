@@ -45,8 +45,11 @@ function front(g) {
     g.lineStyle(3, OUTLINE, 1); g.strokeEllipse(230, 176, 56, 28)
 }
 
-/** Cria (uma vez por jogo) as duas texturas do pinguim-base. */
+/** Cria (uma vez por jogo) as duas texturas do pinguim-base e devolve as chaves a usar: a arte local (se carregou) ou o desenho em código. */
 export default function ensureDollBase(scene) {
+    if (scene.textures.exists('ph-doll-art-body') && scene.textures.exists('ph-doll-art-front')) {
+        return { body: 'ph-doll-art-body', front: 'ph-doll-art-front' }
+    }
     for (const [key, draw] of [['ph-doll-body', body], ['ph-doll-front', front]]) {
         if (scene.textures.exists(key)) continue
         const g = scene.make.graphics({ x: 0, y: 0, add: false })
@@ -54,4 +57,5 @@ export default function ensureDollBase(scene) {
         g.generateTexture(key, SIZE, SIZE)
         g.destroy()
     }
+    return { body: 'ph-doll-body', front: 'ph-doll-front' }
 }
