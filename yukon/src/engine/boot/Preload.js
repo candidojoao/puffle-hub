@@ -23,6 +23,10 @@ export default class Preload extends BaseScene {
         this.load.pack('preload', 'assets/media/preload/preload-pack.json')
 
         // puffle-hub (UI-16): pinguim-base do player card (arte local em assets/media/ph, fora do git); se faltar, vale o desenho em código
+        // identidade do Puffle Hub (tela inicial): fundo e logo, versionados em assets/branding
+        this.load.image('ph-start-bg', 'assets/branding/start-bg.jpg')
+        this.load.image('ph-logo', 'assets/branding/logo.png')
+
         // ficha do puffle no formato do jogo atual (arte local fora do git; sem ela vale a ficha antiga)
         this.load.multiatlas('pufflecare', 'assets/media/interface/game/pufflecare/pufflecare.json', 'assets/media/interface/game/pufflecare')
         this.load.image('ph-doll-art-body', 'assets/media/ph/doll-body.png')

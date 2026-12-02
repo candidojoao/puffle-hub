@@ -93,7 +93,37 @@ export default class Start extends BaseScene {
                     child.visible = false
                 }
             }
+
+            this.applyBranding()
         })
+    }
+
+    /**
+     * Identidade do Puffle Hub: troca o fundo e o logo do Club Penguin pela arte do projeto (assets/branding). O botão START
+     * continua o do jogo. Sem as imagens (não carregaram), a tela original permanece.
+     */
+    applyBranding() {
+        if (!this.textures.exists('ph-start-bg') || !this.textures.exists('ph-logo')) return
+
+        const original = ['startscreen', 'bottom', 'logo']
+        for (const child of this.children.list) {
+            if (child.texture && child.texture.key === 'start' && child.frame && original.includes(child.frame.name)) child.visible = false
+            if (child.texture && child.texture.key === 'load' && child.frame && child.frame.name === 'bg') child.visible = false
+        }
+
+        // fundo cobre a tela inteira (1520x960) sem distorcer, centralizado
+        const bg = this.add.image(760, 480, 'ph-start-bg')
+        bg.setScale(Math.max(1520 / bg.width, 960 / bg.height))
+        this.children.sendToBack(bg)
+
+        // véu escuro leve no rodapé para o botão START ler bem sobre a arte
+        const veil = this.add.graphics()
+        veil.fillGradientStyle(0x000a1e, 0x000a1e, 0x000a1e, 0x000a1e, 0, 0, 0.55, 0.55)
+        veil.fillRect(0, 560, 1520, 400)
+        this.children.moveTo(veil, 1)
+
+        const logo = this.add.image(760, 300, 'ph-logo')
+        logo.setScale(Math.min(760 / logo.width, 1))
     }
 
     onBlogClick() {
