@@ -48,7 +48,7 @@ Navegador (Yukon) ──Socket.IO──► yukon-server ──HTTP (segredo)─�
 
 1. **Clone** e entre na pasta. Se o caminho tiver espaços, use sempre aspas.
    ```sh
-   git clone <url-do-repositório> puffle-hub && cd puffle-hub
+   git clone https://github.com/candidojoao/puffle-hub.git && cd puffle-hub
    ```
 
 2. **Mídia do jogo (obrigatório e não incluído).** Este repositório **não** contém imagens, sons, fontes nem qualquer arte do jogo. O cliente só roda se você colocar a sua própria cópia, obtida por sua conta e responsabilidade, em `yukon/assets/` (o README do Yukon descreve o formato: *"Merge contents of assets into the assets folder"*): atlas Phaser (PNG/WebP + JSON), `*-pack.json` por cena e `crumbs.json` em `yukon/assets/media/`. Depois: `cd yukon && npm run build-crumbs` se for alterar os crumbs. Itens sem arte local são ocultados em vez de quebrar a tela.
