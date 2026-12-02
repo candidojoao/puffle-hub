@@ -556,8 +556,8 @@ export default class AdoptCatalog extends BookContainer {
 
         /* START-USER-CTR-CODE */
 
-        // puffle-hub: posição das dobras como no catálogo do jogo atual (medida no cliente do CDN, relativa ao livro): 8 px mais alto
-        buttons.setPosition(192, 33)
+        // puffle-hub: dobras: quadros do atlas real (com o deslocamento de origem) e container na posição do cliente do CDN
+        buttons.setPosition(190, 32)
 
         /* END-USER-CTR-CODE */
     }
