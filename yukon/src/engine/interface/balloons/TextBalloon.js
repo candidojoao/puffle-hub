@@ -5,6 +5,7 @@ const width = 256
 const paddingX = 28
 const paddingY = 16
 const textWidth = width - paddingX
+const minBalloon = 128
 
 export default class TextBalloon extends Balloon {
 
@@ -52,10 +53,26 @@ export default class TextBalloon extends Balloon {
     setText() {
         const nextMessage = this.textParts.shift()
 
+        // puffle-hub: a largura do balão acompanha a mensagem (entre o mínimo e 256), em vez de ficar sempre em 256
+        const fitted = this.fitWidth(nextMessage)
+        this.text.setFixedSize(fitted - paddingX, 0)
+        this.text.setWordWrapWidth(fitted - paddingX, true)
         this.text.text = nextMessage
-        this.resizeBalloon(this.balloon.width, this.text.height + paddingY)
+        this.resizeBalloon(fitted, this.text.height + paddingY)
+        if (this.pointer) this.pointer.resize(fitted, 40)
 
         super.show()
+    }
+
+    /** Largura do balão para esta mensagem: texto numa linha (medido) + margens, limitada a [minBalloon, width]. */
+    fitWidth(message) {
+        const probe = this.scene.add.text(0, 0, message, {
+            fontFamily: this.textStyle.fontFamily, fontSize: this.textStyle.fontSize, lineSpacing: this.textStyle.lineSpacing
+        })
+        const natural = probe.width
+        probe.destroy()
+
+        return Math.round(Math.max(minBalloon, Math.min(width, natural + paddingX + 8)))
     }
 
     onTimerComplete() {

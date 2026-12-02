@@ -68,6 +68,7 @@ export default class Balloon extends BaseContainer {
 
         pointer.setNinePatchContainerOrigin(0.5, 0)
 
+        this.pointer = pointer // puffle-hub: guardado para acompanhar a largura do balão
         this.add(pointer)
     }
 
