@@ -1,4 +1,4 @@
-// puffle-hub: mapa da ilha no layout do jogo atual (atlas "map" do CDN): moldura de papel branca, iceberg e praia clicáveis,
+// puffle-hub: mapa da ilha no layout do jogo atual (atlas "map" do jogo atual): moldura de papel branca, iceberg e praia clicáveis,
 // botão de fechar no canto superior direito. Escrito à mão a partir das posições medidas (não vem do Phaser Editor; o antigo
 // Map.scene deste diretório ficou desatualizado). Os hotspots usam o próprio quadro com hit pixel-perfect e o quadro "-hover".
 import BaseDynamicWidget from "../../../base/BaseDynamicWidget";

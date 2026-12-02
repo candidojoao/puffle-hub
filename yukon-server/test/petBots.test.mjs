@@ -135,8 +135,8 @@ test('chapéu do puffle: só aceita a lista fechada (ou vazio = sem chapéu)', a
 })
 
 test('validateBot converte caminho colado do Windows (WSL) para caminho Linux', () => {
-    const unc = validateBot({ provider: 'claude-code', role: 'x', workdir: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\usuario\\HUGE PROJECT\\puffle-hub' })
-    assert.equal(unc.bot.workdir, '/home/usuario/HUGE PROJECT/puffle-hub')
+    const unc = validateBot({ provider: 'claude-code', role: 'x', workdir: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\usuario\\meu projeto\\puffle-hub' })
+    assert.equal(unc.bot.workdir, '/home/usuario/meu projeto/puffle-hub')
 
     const drive = validateBot({ provider: 'codex', role: 'x', workdir: 'C:\\Users\\usuario\\proj' })
     assert.equal(drive.bot.workdir, '/mnt/c/Users/usuario/proj')

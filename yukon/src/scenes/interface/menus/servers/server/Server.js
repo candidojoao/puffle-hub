@@ -99,7 +99,7 @@ export default class Server extends BaseContainer {
 
         this.button = serverButton
 
-        // puffle-hub: os quadros convertidos (specs/00-assets.md) têm tamanho de botão; a linha vira uma faixa e os
+        // puffle-hub: os quadros convertidos têm tamanho de botão; a linha vira uma faixa e os
         // indicadores viram ícones pequenos. setDisplaySize mantém a proporção ao trocar de quadro (mesmo tamanho).
         server.setDisplaySize(708, 66)
         // UI-04: os ícones do atlas são quadrados vazios; troca por texturas desenhadas em código (serverIcons.js)

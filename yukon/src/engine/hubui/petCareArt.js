@@ -1,4 +1,4 @@
-// puffle-hub: ficha do puffle no formato do jogo atual (atlas "pufflecare" do CDN, baixado para assets/media/interface/game/pufflecare):
+// puffle-hub: ficha do puffle no formato do jogo atual (atlas "pufflecare" do jogo atual, baixado para assets/media/interface/game/pufflecare):
 // moldura 464x648, painel azul com o retrato, 3 barras, barra de nível, 6 botões redondos e o inventário lateral sempre aberto.
 // Reaproveita os objetos do PetCard (retexturiza/reposiciona) para manter arrastar, nome e callbacks. Sem o atlas, não faz nada
 // e a ficha antiga continua funcionando.

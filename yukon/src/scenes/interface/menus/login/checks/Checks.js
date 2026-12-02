@@ -58,7 +58,7 @@ export default class Checks extends BaseContainer {
         this.scene = scene
 
         // puffle-hub: o quadro "checkbox" convertido tem o tamanho de um botão; exibe como caixinha de 46x46
-        // (arte real do CDN: o quadro já é uma caixinha de 53x53, sem escala)
+        // (arte real do jogo atual: o quadro já é uma caixinha de 53x53, sem escala)
 
         username.checked = false
         password.checked = false

@@ -5,3 +5,33 @@ yukon-server/config/config.json
 .env
 dist/
 .dev/
+# Identidade visual opcional do autor (fundo/logo/favicon da tela inicial): arte derivada de personagens de terceiros, fora do repo
+yukon/assets/branding/
+# Documentação interna de projeto e contexto de IA (fica só na máquina do autor)
+specs/
+.claude/
+CLAUDE.md
+
+# Mídia: imagens, fontes, áudio e vídeo nunca entram no git (cada pessoa traz a sua própria cópia do jogo)
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.bmp
+*.psd
+*.mp3
+*.ogg
+*.wav
+*.mp4
+*.webm
+*.mov
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.eot
+*.swf
+*.cur
+

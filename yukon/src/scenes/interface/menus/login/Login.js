@@ -170,7 +170,7 @@ export default class Login extends BaseScene {
 
         this.labels = [] // puffle-hub
 
-        // puffle-hub: a arte aproximada do login (specs/00-assets.md) tem um painel "note" 708x584 em cima do formulário
+        // puffle-hub: a arte aproximada do login tem um painel "note" 708x584 em cima do formulário
         // e rótulos que encostam nos campos. Esconde o painel e alinha os rótulos à direita, antes do campo.
         for (const child of this.children.list) {
             if (child.texture && child.texture.key === 'login' && child.frame && child.frame.name === 'note') child.visible = false

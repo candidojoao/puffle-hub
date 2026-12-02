@@ -47,7 +47,7 @@ function front(g) {
 
 /** Cria (uma vez por jogo) as duas texturas do pinguim-base e devolve as chaves a usar: a arte local (se carregou) ou o desenho em código. */
 export default function ensureDollBase(scene) {
-    // atlas real do CDN (paperdoll 600x600, o pinguim clássico): usa direto, sem as nossas versões
+    // atlas real do jogo atual (paperdoll 600x600, o pinguim clássico): usa direto, sem as nossas versões
     const real = scene.textures.getFrame('main', 'paperdoll/body')
     if (real && real.realWidth === 600) {
         return { key: 'main', body: 'paperdoll/body', front: 'paperdoll/paperdoll' }
