@@ -1,5 +1,24 @@
 // puffle-hub: textos fixos das cenas de menu em pt-BR. As cenas geradas pelo Phaser Editor trazem o texto no código; em vez de editar
 // cada literal, esta tabela é aplicada depois de criar a cena (só onde o texto bate exatamente).
+// puffle-hub: textos por id que o crumbs convertido não traz (dicas do mapa). Valem como reserva quando o crumbs não tem o id.
+export const HUB_STRINGS = {
+    dojoext_hint: 'Dojo',
+    mtn_hint: 'Montanha',
+    village_hint: 'Vila de Esqui',
+    beach_hint: 'Praia',
+    dock_hint: 'Cais',
+    town_hint: 'Centro',
+    forts_hint: 'Fortes de Neve',
+    igloos_hint: 'Iglus',
+    plaza_hint: 'Praça',
+    rink_hint: 'Pista de Gelo',
+    forest_hint: 'Floresta',
+    cove_hint: 'Enseada',
+    shack_hint: 'Cabana da Mina',
+    lodge_hint: 'Cabana de Esqui',
+    berg_hint: 'Iceberg'
+}
+
 const PT = {
     'Penguin Name:': 'Nome do pinguim:',
     'Password:': 'Senha:',

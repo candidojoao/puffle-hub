@@ -1,5 +1,14 @@
 // puffle-hub: registra (uma vez por id) as strings ausentes, para completar os textos próprios (tools/fix-crumbs-paths.py).
 // Função de módulo, não método: `getString` é emprestada por outras classes (ex.: ClientController) e não pode depender de `this`.
+import { HUB_STRINGS } from '@engine/hubui/ptbr'
+
+// crumbs primeiro; se o id não existir lá, a tabela própria (dicas do mapa etc.)
+function lookupString(crumbs, id) {
+    const key = id.toLowerCase()
+
+    return crumbs.strings[key] !== undefined ? crumbs.strings[key] : HUB_STRINGS[key]
+}
+
 function reportMissingString(id) {
     const seen = (window.__missingStrings = window.__missingStrings || new Set())
 
@@ -26,7 +35,7 @@ export default class BaseScene extends Phaser.Scene {
 
     getString(...args) {
         return args.map(id => {
-            const text = this.crumbs.strings[id.toLowerCase()]
+            const text = lookupString(this.crumbs, id)
             if (text === undefined) reportMissingString(id)
 
             return text || id
@@ -35,9 +44,9 @@ export default class BaseScene extends Phaser.Scene {
 
     getFormatString(id, ...args) {
         // puffle-hub: texto ausente (strings não convertidas) usa o próprio id em vez de quebrar
-        if (this.crumbs.strings[id.toLowerCase()] === undefined) reportMissingString(id)
+        if (lookupString(this.crumbs, id) === undefined) reportMissingString(id)
 
-        return Phaser.Utils.String.Format(this.crumbs.strings[id.toLowerCase()] || id, args)
+        return Phaser.Utils.String.Format(lookupString(this.crumbs, id) || id, args)
     }
 
     setMusic() {
