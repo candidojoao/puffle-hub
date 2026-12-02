@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sobe Hub + servidor do jogo SÓ durante o teste de fumaça (sem cliente web, sem navegador) e derruba tudo no fim.
 export PATH="$HOME/.local/bin:$PATH"
-ROOT="/home/usuario/HUGE PROJECT/puffle-hub"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)" # raiz do repositório, onde quer que ele esteja
 LOG="$HOME/.cache/puffle-hub"; mkdir -p "$LOG"
 PIDS=()
 cleanup() { for p in "${PIDS[@]}"; do kill -- -"$p" 2>/dev/null || kill "$p" 2>/dev/null; done; sleep 1; echo "[processos temporários encerrados]"; }
