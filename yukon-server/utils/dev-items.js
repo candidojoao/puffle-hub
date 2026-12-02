@@ -8,6 +8,9 @@ import Database from '@database/Database'
 const config = require('../config/config.json')
 const items = require('../data/items.json')
 
+// as cores do pinguim (ids 1 a 17, tipo 1) são só tint: não têm sprite, mas precisam estar no inventário
+const isBaseColor = id => items[id] && items[id].type === 1 && id <= 17
+
 async function main() {
     const username = process.argv[2]
     if (!username) {
@@ -28,7 +31,7 @@ async function main() {
     }
 
     const have = new Set((await db.inventories.findAll({ where: { userId: user.id }, attributes: ['itemId'], raw: true })).map(r => r.itemId))
-    const ids = Object.keys(items).map(Number).filter(id => withSprite.has(id) && !have.has(id))
+    const ids = Object.keys(items).map(Number).filter(id => (withSprite.has(id) || isBaseColor(id)) && !have.has(id))
 
     if (ids.length) {
         await db.inventories.bulkCreate(ids.map(itemId => ({ userId: user.id, itemId })), { ignoreDuplicates: true })
