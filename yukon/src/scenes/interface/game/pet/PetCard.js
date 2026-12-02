@@ -9,6 +9,7 @@ import SimpleButton from "../../../components/SimpleButton";
 /* START-USER-IMPORTS */
 
 import openTerminal from '@engine/hubui/TerminalOverlay' // puffle-hub
+import applyCareArt from '@engine/hubui/petCareArt' // puffle-hub
 /* END-USER-IMPORTS */
 
 export default class PetCard extends BaseWidget {
@@ -219,6 +220,9 @@ export default class PetCard extends BaseWidget {
         // puffle-hub: aba </> (terminal do bot), ao lado da alça listrada
         this.botTab = this.createBotTab(scene)
 
+        // puffle-hub: ficha no formato do jogo atual (atlas pufflecare), se a arte existir
+        this.care = applyCareArt(this, scene, { cardBg, petBg, restBar, healthBar, energyBar, walkButton, feedButton, restButton, playButton, walk, feed, rest, play, restText, healthText, energyText, shadow, xButton, xIcon, tab, inventory, name, paper })
+
         /* END-USER-CTR-CODE */
     }
 
@@ -236,11 +240,15 @@ export default class PetCard extends BaseWidget {
     }
 
     updateStats() {
-        this.energyBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.energy)}`)
-        this.healthBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.health)}`)
-        this.restBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.rest)}`)
+        if (!this.care) { // puffle-hub: com a ficha nova as barras são desenhadas por petCareArt
+            this.energyBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.energy)}`)
+            this.healthBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.health)}`)
+            this.restBar.setFrame(`pet/bar/${this.getStatFrame(this.pet.rest)}`)
+        }
 
         this.updatePaper()
+
+        if (this.care) this.care.refresh()
     }
 
     updatePaper() {
@@ -290,18 +298,27 @@ export default class PetCard extends BaseWidget {
         tab.visible = false
         this.add(tab)
 
-        const rect = { x: -70, y: -4, w: 140, h: 44 }
-        const radius = { tl: 16, tr: 16, bl: 0, br: 0 }
-        const shape = scene.add.graphics()
-        shape.fillStyle(0x0b78c8, 1)
-        shape.fillRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
-        shape.lineStyle(5, 0xffffff, 1)
-        shape.strokeRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
-        tab.add(shape)
+        const rect = { x: -104, y: -4, w: 208, h: 44 }
+        if (scene.textures.exists('pufflecare')) {
+            // aba da arte real (208x44), com o rótulo claro como na ficha do jogo atual
+            const art = scene.add.image(0, 18, 'pufflecare', 'tab')
+            tab.add(art)
+            const label = scene.add.text(0, 20, '</>', { fontFamily: 'Arial', fontSize: '28px', fontStyle: 'bold', color: '#ffffff' })
+            label.setOrigin(0.5)
+            tab.add(label)
+        } else {
+            const radius = { tl: 16, tr: 16, bl: 0, br: 0 }
+            const shape = scene.add.graphics()
+            shape.fillStyle(0x0b78c8, 1)
+            shape.fillRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
+            shape.lineStyle(5, 0xffffff, 1)
+            shape.strokeRoundedRect(rect.x, rect.y, rect.w, rect.h, radius)
+            tab.add(shape)
 
-        const label = scene.add.text(0, 18, '</>', { fontFamily: 'Arial', fontSize: '28px', fontStyle: 'bold', color: '#ffd23f' })
-        label.setOrigin(0.5)
-        tab.add(label)
+            const label = scene.add.text(0, 18, '</>', { fontFamily: 'Arial', fontSize: '28px', fontStyle: 'bold', color: '#ffd23f' })
+            label.setOrigin(0.5)
+            tab.add(label)
+        }
 
         tab.setInteractive(new Phaser.Geom.Rectangle(rect.x, rect.y, rect.w, rect.h), Phaser.Geom.Rectangle.Contains)
         tab.input.cursor = 'pointer'
@@ -329,12 +346,14 @@ export default class PetCard extends BaseWidget {
     }
 
     openInventory() {
+        if (this.care) return // inventário lateral sempre aberto na ficha nova
         this.tab.visible = false
         this.botTab.visible = false
         this.inventory.show()
     }
 
     closeInventory() {
+        if (this.care) { if (this.botTab) this.botTab.visible = true; return }
         this.inventory.close()
         this.tab.visible = true
         if (this.botTab) this.botTab.visible = true

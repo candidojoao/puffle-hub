@@ -555,6 +555,13 @@ export default class AdoptCatalog extends BookContainer {
         this.pages = pages;
 
         /* START-USER-CTR-CODE */
+
+        // puffle-hub: as dobras de fechar/avançar/voltar ficavam dentro da página, por cima das ilustrações; vão para os cantos do livro
+        closeRight.x += 48
+        pageRight.x += 48
+        pageRight.y += 62
+        pageLeft.y += 62
+
         /* END-USER-CTR-CODE */
     }
 
