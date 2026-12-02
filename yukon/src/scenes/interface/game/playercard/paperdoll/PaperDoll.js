@@ -33,10 +33,11 @@ export default class PaperDoll extends BaseContainer {
 
         // puffle-hub (UI-16): pinguim-base desenhado em código no lugar do quadro convertido (um pinguim de gelo)
         const doll = ensureDollBase(scene)
-        paperdoll.setTexture(doll.front)
+        if (doll.art) paperdoll.setTexture(doll.frontKey)
+        else paperdoll.setTexture(doll.key, doll.front)
 
         // Tinted body
-        this.body = new TintedImage(scene, 0, 0, doll.body)
+        this.body = (doll.art ? new TintedImage(scene, 0, 0, doll.bodyKey) : new TintedImage(scene, 0, 0, doll.key, doll.body))
         this.body.tint = this.crumbs.colors[0]
 
         scene.add.existing(this.body)

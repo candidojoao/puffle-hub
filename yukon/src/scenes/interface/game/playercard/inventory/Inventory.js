@@ -242,8 +242,7 @@ export default class Inventory extends BaseContainer {
         // puffle-hub: na mídia convertida o fundo do inventário traz as caixas 118x119 deslocadas (+77,-27) em relação aos slots e o
         // quadro do slot ("large-box") sai com 60x60. Alinha o fundo às posições dos slots e leva os quadros ao tamanho das caixas
         // (120x120 = tamanho do ícone), para o ícone ficar centralizado e sem caixas de carregamento sobrando ao lado.
-        this.inventory_bg.setPosition(133, 243)
-        for (const slot of this.slots) slot.setScale(2)
+        // (arte real do CDN: fundo e caixas já alinhados aos slots, sem ajuste)
 
         this.inventory_bg.setInteractive({ pixelPerfect: true })
 

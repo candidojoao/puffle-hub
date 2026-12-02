@@ -47,8 +47,13 @@ function front(g) {
 
 /** Cria (uma vez por jogo) as duas texturas do pinguim-base e devolve as chaves a usar: a arte local (se carregou) ou o desenho em código. */
 export default function ensureDollBase(scene) {
+    // atlas real do CDN (paperdoll 600x600, o pinguim clássico): usa direto, sem as nossas versões
+    const real = scene.textures.getFrame('main', 'paperdoll/body')
+    if (real && real.realWidth === 600) {
+        return { key: 'main', body: 'paperdoll/body', front: 'paperdoll/paperdoll' }
+    }
     if (scene.textures.exists('ph-doll-art-body') && scene.textures.exists('ph-doll-art-front')) {
-        return { body: 'ph-doll-art-body', front: 'ph-doll-art-front' }
+        return { key: 'ph-doll-art-body', body: undefined, front: undefined, art: true, bodyKey: 'ph-doll-art-body', frontKey: 'ph-doll-art-front' }
     }
     for (const [key, draw] of [['ph-doll-body', body], ['ph-doll-front', front]]) {
         if (scene.textures.exists(key)) continue
@@ -57,5 +62,5 @@ export default function ensureDollBase(scene) {
         g.generateTexture(key, SIZE, SIZE)
         g.destroy()
     }
-    return { body: 'ph-doll-body', front: 'ph-doll-front' }
+    return { key: 'ph-doll-body', body: undefined, front: undefined, art: true, bodyKey: 'ph-doll-body', frontKey: 'ph-doll-front' }
 }
