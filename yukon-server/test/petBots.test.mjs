@@ -133,3 +133,13 @@ test('chapéu do puffle: só aceita a lista fechada (ou vazio = sem chapéu)', a
     for (const vazio of [null, undefined, '']) assert.deepEqual(validateHat(vazio), { hat: null })
     for (const ruim of ['<script>', 'Cartola', 42, {}, ['coroa'], 'a'.repeat(50)]) assert.ok(validateHat(ruim).error, String(ruim))
 })
+
+test('validateBot converte caminho colado do Windows (WSL) para caminho Linux', () => {
+    const unc = validateBot({ provider: 'claude-code', role: 'x', workdir: '\\\\wsl.localhost\\Ubuntu-24.04\\home\\usuario\\HUGE PROJECT\\puffle-hub' })
+    assert.equal(unc.bot.workdir, '/home/usuario/HUGE PROJECT/puffle-hub')
+
+    const drive = validateBot({ provider: 'codex', role: 'x', workdir: 'C:\\Users\\usuario\\proj' })
+    assert.equal(drive.bot.workdir, '/mnt/c/Users/usuario/proj')
+
+    assert.ok(validateBot({ provider: 'codex', role: 'x', workdir: 'relativo/pasta' }).error)
+})

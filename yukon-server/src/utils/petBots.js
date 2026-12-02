@@ -21,6 +21,7 @@ export function validateBot(bot) {
     const role = typeof bot.role === 'string' ? bot.role.trim() : ''
     if (role.length < 1 || role.length > 120) return { error: 'Descreva o papel do bot (até 120 caracteres).' }
     let workdir = null
+    if (typeof bot.workdir === 'string') bot.workdir = toLinuxPath(bot.workdir) // caminhos colados do Windows viram caminhos do WSL
     if (bot.workdir !== undefined && bot.workdir !== null && bot.workdir !== '') {
         if (typeof bot.workdir !== 'string' || bot.workdir.length > 500 || !bot.workdir.startsWith('/') || bot.workdir.includes('\0')) {
             return { error: 'O diretório de trabalho precisa ser um caminho absoluto.' }
@@ -124,4 +125,18 @@ export async function adoptWithBot({ store, hub, userId, typeId, name, bot }) {
         if (registered) await hub.removeBot(pet.id).catch(() => {})
         throw error
     }
+}
+
+
+// puffle-hub: converte caminhos copiados do Windows para o formato do WSL (o Hub roda lá).
+export function toLinuxPath(input) {
+    const p = String(input || '').trim().replace(/^[\"']|[\"']$/g, '')
+
+    let m = p.match(/^\\\\wsl(?:\.localhost|\$)\\[^\\]+\\?(.*)$/i)
+    if (m) return '/' + m[1].replace(/\\/g, '/')
+
+    m = p.match(/^([a-zA-Z]):[\\/]?(.*)$/)
+    if (m) return `/mnt/${m[1].toLowerCase()}/` + m[2].replace(/\\/g, '/')
+
+    return p
 }

@@ -1,4 +1,5 @@
 // puffle-hub: modal "Qual bot este puffle será?" (F2). Cancelar = nenhuma adoção é enviada.
+import { toLinuxPath, isLinuxAbsolute } from './wslPath' // puffle-hub
 import { el, overlay } from './ui'
 import openTerminal from './TerminalOverlay'
 
@@ -21,6 +22,7 @@ export default function openAdoptBotModal(game, { typeId, name, network }) {
     const role = el('input', { maxlength: '120', placeholder: 'ex.: revisor de código', value: store('ph_role') })
     const workdir = el('input', { maxlength: '500', placeholder: '/home/usuario/meu-projeto', value: store('ph_workdir') })
     const msg = el('div', { class: 'ph-msg' })
+    const hint = el('div', { class: 'ph-sub', style: 'margin:6px 0 0;font-size:12px;min-height:16px' })
     const adopt = el('button', { class: 'ph-btn pri', onclick: () => submit() }, 'Adotar')
     const refresh = el('button', { class: 'ph-btn small', onclick: () => load() }, 'Atualizar')
 
@@ -29,8 +31,8 @@ export default function openAdoptBotModal(game, { typeId, name, network }) {
         el('p', { class: 'ph-sub' }, `O puffle "${name}" vai ser um agente de IA. Só provedores conectados podem ser escolhidos.`),
         list,
         el('label', {}, 'Papel'), role,
-        el('label', {}, 'Diretório de trabalho (caminho absoluto)'), workdir,
-        msg,
+        el('label', {}, 'Diretório de trabalho (caminho absoluto no WSL)'), workdir,
+        hint, msg,
         el('div', { class: 'ph-row' }, refresh, el('button', { class: 'ph-btn', onclick: () => close() }, 'Cancelar'), adopt))
 
     close = overlay(game, card)
@@ -39,7 +41,20 @@ export default function openAdoptBotModal(game, { typeId, name, network }) {
 
     function validate() {
         const p = providers.find(x => x.provider === selected)
-        adopt.disabled = !(ready(p) && role.value.trim() && (selected === 'grok' || workdir.value.trim().startsWith('/')))
+        const dir = toLinuxPath(workdir.value)
+        const needsDir = selected !== 'grok'
+        const dirOk = !needsDir || isLinuxAbsolute(dir)
+
+        adopt.disabled = !(ready(p) && role.value.trim() && dirOk)
+
+        // diz por que o botão está apagado, em vez de deixá-lo mudo
+        let why = ''
+        if (!selected) why = 'Escolha um bot conectado acima.'
+        else if (!role.value.trim()) why = 'Preencha o papel do bot.'
+        else if (needsDir && !workdir.value.trim()) why = 'Informe o diretório de trabalho (caminho Linux, ex.: /home/usuario/projeto).'
+        else if (needsDir && !dirOk) why = 'O diretório precisa ser um caminho absoluto do Linux (começa com /).'
+        else if (needsDir && dir !== workdir.value.trim()) why = `Será usado o caminho Linux: ${dir}`
+        hint.textContent = why
     }
     role.addEventListener('input', validate)
     workdir.addEventListener('input', validate)
@@ -87,9 +102,9 @@ export default function openAdoptBotModal(game, { typeId, name, network }) {
     function submit() {
         if (adopt.disabled) return
         const bot = { provider: selected, role: role.value.trim() }
-        if (selected !== 'grok') bot.workdir = workdir.value.trim()
+        if (selected !== 'grok') bot.workdir = toLinuxPath(workdir.value)
         store('ph_role', role.value.trim())
-        store('ph_workdir', workdir.value.trim())
+        store('ph_workdir', toLinuxPath(workdir.value))
         network.send('adopt_pet', { typeId, name, bot })
         close()
     }

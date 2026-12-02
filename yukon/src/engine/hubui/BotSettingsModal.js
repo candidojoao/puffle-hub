@@ -1,4 +1,5 @@
 // puffle-hub: configuração do bot de um puffle (F6): trocar provedor, papel e diretório sem readotar.
+import { toLinuxPath } from './wslPath' // puffle-hub
 import { el, overlay } from './ui'
 import { HATS } from './PetHat'
 
@@ -58,7 +59,7 @@ export default function openBotSettings(game, { petId, name, network }) {
 
     function save() {
         const bot = { provider: provider.value, role: role.value.trim() }
-        if (provider.value !== 'grok') bot.workdir = workdir.value.trim()
+        if (provider.value !== 'grok') bot.workdir = toLinuxPath(workdir.value)
         msg.textContent = 'Salvando…'
         network.events.once('bot_update', args => {
             if (args.error) { msg.textContent = args.error; return }
