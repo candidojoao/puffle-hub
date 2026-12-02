@@ -28,6 +28,7 @@ export default function connectHubEvents(plugin, { url, token }) {
 
             // indicador "pensando…" enquanto o bot trabalha (não sobrescreve o "conversando com X")
             const pet = petOf(m.petId)
+            if (pet && pet.startDance) (m.status === 'working' ? pet.startDance() : pet.stopDance()) // dança enquanto trabalha
             if (pet && !pet.phTalking) {
                 setPetStatus(pet, m.status === 'working' ? 'pensando…' : m.status === 'error' ? 'erro' : null)
             }
@@ -38,11 +39,11 @@ export default function connectHubEvents(plugin, { url, token }) {
             log(m.para, { kind: 'talk', direction: 'recebeu', other: m.de, tipo: m.tipo, full: m.texto })
 
             if (m.tipo === 'pergunta') {
-                if (from && to) showPetBalloon(from, `→ ${to.name}: ${cut(m.texto, 100)}`)
+                if (from && to) showPetBalloon(from, `→ ${to.name}: ${m.texto}`)
                 if (to && from) { setPetStatus(to, `conversando com ${from.name}`); to.phTalking = true }
                 if (from && to) { setPetStatus(from, `conversando com ${to.name}`); from.phTalking = true }
             } else {
-                if (from) showPetBalloon(from, cut(m.texto))
+                if (from) showPetBalloon(from, m.texto)
                 if (from) { setPetStatus(from, null); from.phTalking = false }
                 if (to) { setPetStatus(to, null); to.phTalking = false }
             }

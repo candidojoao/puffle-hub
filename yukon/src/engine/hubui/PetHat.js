@@ -76,6 +76,7 @@ export default function setPetHat(pet, hat) {
 
     const follow = () => {
         container.setPosition(pet.x, pet.y - 34)
+        container.setVisible(pet.visible) // puffle passeando com o pinguim: some do iglu e o chapéu junto
         container.setDepth(pet.depth + 1)
     }
     room.events.on('update', follow)

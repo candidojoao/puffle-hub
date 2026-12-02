@@ -57,6 +57,7 @@ export default class TextBalloon extends Balloon {
         const fitted = this.fitWidth(nextMessage)
         this.text.setFixedSize(fitted - paddingX, 0)
         this.text.setWordWrapWidth(fitted - paddingX, true)
+        this.timerConfig.delay = Math.max(4500, Math.min(9000, 2200 + nextMessage.length * 55)) // puffle-hub: tempo de leitura por parte
         this.text.text = nextMessage
         this.resizeBalloon(fitted, this.text.height + paddingY)
         if (this.pointer) this.pointer.resize(fitted, 40)

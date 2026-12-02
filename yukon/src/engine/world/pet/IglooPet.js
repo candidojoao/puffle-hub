@@ -5,6 +5,9 @@ import PathEngine from '../penguin/pathfinding/PathEngine'
 
 // Normal, super, great
 const playFrames = [27, 28, 35]
+// puffle-hub: dança enquanto o bot trabalha. Usa as animações de brincar de cada cor (grupos 27, 35 e 28), em sequência e em laço;
+// o arco-íris só tem 1 quadro no grupo 28, então fica de fora dele.
+const danceFrames = [27, 35, 28]
 const restFrame = 25
 const feedFrame = 31
 const bathFrame = 34
@@ -141,6 +144,8 @@ export default class IglooPet extends BaseSprite {
     }
 
     handleUpdate() {
+        if (this.dancing) return // puffle-hub: dançando (bot trabalhando), não passeia
+
         // Low stat animation played, only check if last action was a move
         if (this.lastActionMove && this.checkLowStats()) {
             return
@@ -308,7 +313,40 @@ export default class IglooPet extends BaseSprite {
         this.walking = false
     }
 
+    startDance() {
+        if (this.dancing || this.walking || !this.active) return
+
+        this.dancing = true
+        this.danceIndex = 0
+        this.off('animationrepeat')
+        this.stopUpdate()
+        this.removeTween()
+        this.danceStep()
+    }
+
+    danceStep() {
+        if (!this.dancing || !this.active) return
+
+        const frames = danceFrames.filter(f => this.scene.anims.exists(`${this.texture.key}_${f}`) && this.scene.anims.get(`${this.texture.key}_${f}`).frames.length > 1)
+        if (!frames.length) return
+
+        this.playFrame(frames[this.danceIndex++ % frames.length])
+        this.once('animationrepeat', () => this.danceStep())
+    }
+
+    stopDance() {
+        if (!this.dancing) return
+
+        this.dancing = false
+        this.off('animationrepeat')
+        if (this.active) {
+            this.playFrame(1)
+            this.startUpdate()
+        }
+    }
+
     playInteraction(frame) {
+        this.dancing = false // uma interação (brincar, comer...) interrompe a dança
         // Remove previous event if exists
         this.off('animationrepeat')
 

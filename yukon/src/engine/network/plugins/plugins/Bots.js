@@ -2,6 +2,7 @@
 import Plugin from '../Plugin'
 
 import showPetBalloon, { setPetLabel } from '@engine/hubui/PetBalloon'
+import { splitPages } from '@engine/hubui/pages'
 import setPetHat from '@engine/hubui/PetHat'
 import connectHubEvents from '@engine/hubui/HubEvents'
 import { captureKeyboard } from '@engine/hubui/ui'
@@ -56,6 +57,11 @@ export default class Bots extends Plugin {
 
         for (const pet of Object.values(room.pets)) {
             if (!pet.active) continue
+
+            // dança enquanto o Hub diz que o bot está trabalhando (cobre puffles que aparecem depois do evento de status)
+            const working = (this.network.botStatus || {})[pet.id] === 'working'
+            if (working && !pet.dancing) pet.startDance()
+            else if (!working && pet.dancing) pet.stopDance()
 
             const info = this.network.botInfo[pet.id]
 
@@ -131,13 +137,12 @@ export default class Bots extends Plugin {
 
         const room = this.world.room
         const pet = room && room.pets ? room.pets[args.petId] : null
-        const more = args.full && args.short && args.full.length > args.short.length
 
         if (pet) {
-            showPetBalloon(pet, args.short + (more ? ' …' : ''))
+            showPetBalloon(pet, args.full || args.short)
         } else if (this.world.client && this.world.client.id) {
             // puffle fora da sala atual (ex.: no iglu): mostra sobre o próprio pinguim
-            this.interface.showTextBalloon(this.world.client.id, `${args.name}: ${args.short}`.slice(0, 120), false)
+            this.interface.showTextBalloon(this.world.client.id, splitPages(`${args.name}: ${args.full || args.short}`.replace(/\|/g, '/'), 110).slice(0, 12).join('|'), false)
         }
     }
 

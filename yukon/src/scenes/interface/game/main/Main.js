@@ -20,6 +20,7 @@ import Settings from "../settings/Settings";
 import Mail from "../mail/Mail";
 import Mailbook from "../mailbook/Mailbook";
 /* START-USER-IMPORTS */
+import { splitPages } from '@engine/hubui/pages' // puffle-hub
 
 import TextInput from '@engine/interface/text/TextInput'
 
@@ -528,7 +529,7 @@ export default class Main extends BaseScene {
         this.network.send('send_message', { message: text })
 
         try {
-            this.interface.showTextBalloon(this.world.client.id, text.startsWith('@') ? text.substring(0, 48) : text)
+            this.interface.showTextBalloon(this.world.client.id, text.trimStart().startsWith('@') ? splitPages(text.replace(/\|/g, '/'), 110).join('|') : text)
         } catch (error) {
             console.warn('[puffle-hub] balão de texto indisponível:', error.message)
         }
