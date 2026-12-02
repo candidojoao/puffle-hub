@@ -124,4 +124,4 @@ Este é um **projeto de fã, sem fins lucrativos e sem qualquer afiliação, apo
 
 ## Licença e créditos
 
-Código do Puffle Hub (pasta `hub/` e as modificações marcadas com `puffle-hub`): [MIT](LICENSE). O cliente e o servidor do jogo derivam do [Yukon](https://github.com/wizguin/yukon) e do [yukon-server](https://github.com/wizguin/yukon-server) de **wizguin** (MIT, avisos mantidos em `yukon/LICENSE` e `yukon-server/LICENSE`). Também usamos [Phaser](https://phaser.io/), [xterm.js](https://xtermjs.org/) e [`@lydell/node-pty`](https://github.com/lydell/node-pty).
+Código do Puffle Hub (pasta `hub/` e as modificações marcadas com `puffle-hub`): [MIT](LICENSE). Avisos de terceiros em [NOTICE.md](NOTICE.md). O cliente e o servidor do jogo derivam do [Yukon](https://github.com/wizguin/yukon) e do [yukon-server](https://github.com/wizguin/yukon-server) de **wizguin** (MIT, avisos mantidos em `yukon/LICENSE` e `yukon-server/LICENSE`). Também usamos [Phaser](https://phaser.io/), [xterm.js](https://xtermjs.org/) e [`@lydell/node-pty`](https://github.com/lydell/node-pty).

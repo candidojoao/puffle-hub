@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-This repository includes code derived from third-party MIT-licensed projects,
-which keep their own license notices in their folders:
-  - yukon/        (client)  - Copyright (c) 2022 wizguin - see yukon/LICENSE
-  - yukon-server/ (server)  - see yukon-server/LICENSE
