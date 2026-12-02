@@ -47,6 +47,7 @@ const PT = {
     'Music List': 'Lista de músicas',
     'Mute Music': 'Silenciar música',
     'Open Igloos': 'Iglus abertos',
+    'Connection was lost.\nPlease click to learn more': 'A conexão foi perdida.\nClique para saber mais',
     'Please click a player to Ignore or\nReport the player to a moderator.': 'Clique em um jogador para ignorar ou\ndenunciar a um moderador.',
     'SETTINGS': 'CONFIGURAÇÕES',
     'Send to:': 'Enviar para:',
