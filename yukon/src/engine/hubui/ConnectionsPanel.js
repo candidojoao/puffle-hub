@@ -41,7 +41,7 @@ export default function openConnectionsPanel(game, network) {
                 if (p.status === 'conectado' && !editingKey) {
                     // chave já salva: mesma aparência dos outros provedores, sem o campo de senha
                     row.append(
-                        el('button', { class: 'ph-btn small', onclick: () => { editingKey = true; render() } }, 'Trocar chave'),
+                        el('button', { class: 'ph-btn small', onclick: () => { editingKey = true; render() } }, 'Entrar'),
                         el('button', { class: 'ph-btn small', onclick: () => test(p.provider) }, 'Testar'))
                 } else {
                     const key = el('input', { type: 'password', placeholder: 'chave da API da xAI', style: 'width:170px;padding:3px 6px' })
