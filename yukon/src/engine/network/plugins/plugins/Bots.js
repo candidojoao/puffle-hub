@@ -1,8 +1,7 @@
 // puffle-hub: respostas dos bots (chat @nome). O balão curto aparece sobre o puffle; o texto completo fica no log.
 import Plugin from '../Plugin'
 
-import showPetBalloon, { setPetLabel } from '@engine/hubui/PetBalloon'
-import { splitPages } from '@engine/hubui/pages'
+import { setPetLabel, setPetWorking } from '@engine/hubui/PetBalloon'
 import setPetHat from '@engine/hubui/PetHat'
 import connectHubEvents from '@engine/hubui/HubEvents'
 import { captureKeyboard } from '@engine/hubui/ui'
@@ -62,6 +61,7 @@ export default class Bots extends Plugin {
             const working = (this.network.botStatus || {})[pet.id] === 'working'
             if (working && !pet.dancing) pet.startDance()
             else if (!working && pet.dancing) pet.stopDance()
+            if (working !== !!pet.phWorking) setPetWorking(pet, working)
 
             const info = this.network.botInfo[pet.id]
 
@@ -135,15 +135,7 @@ export default class Bots extends Plugin {
         const log = (this.network.botLog[args.petId] = this.network.botLog[args.petId] || [])
         log.push({ at: Date.now(), name: args.name, short: args.short, full: args.full })
 
-        const room = this.world.room
-        const pet = room && room.pets ? room.pets[args.petId] : null
-
-        if (pet) {
-            showPetBalloon(pet, args.full || args.short)
-        } else if (this.world.client && this.world.client.id) {
-            // puffle fora da sala atual (ex.: no iglu): mostra sobre o próprio pinguim
-            this.interface.showTextBalloon(this.world.client.id, splitPages(`${args.name}: ${args.full || args.short}`.replace(/\|/g, '/'), 110).slice(0, 12).join('|'), false)
-        }
+        // sem balão de fala: o puffle mostra "Trabalhando…" e dança; a resposta completa fica no log (aba </>)
     }
 
 }

@@ -119,3 +119,49 @@ export function setPetLabel(pet, text) {
     room.events.on('update', follow)
     label.once('destroy', () => room.events.off('update', follow))
 }
+
+
+/**
+ * Indicador "Trabalhando…" em cima do puffle enquanto o bot trabalha (substitui os balões de fala dos puffles).
+ * `on = false` remove. Segue o puffle e some junto com ele (puffle passeando).
+ */
+export function setPetWorking(pet, on) {
+    const room = pet.room
+    if (!room || !pet.active) return
+
+    if (!on) {
+        if (pet.phWorking) { pet.phWorking.destroy(); pet.phWorking = null }
+        return
+    }
+
+    if (pet.phWorking) return
+
+    const w = 150
+    const h = 36
+    const bg = room.add.graphics()
+    bg.fillStyle(0xffffff, 0.96)
+    bg.lineStyle(3, 0x10243f, 1)
+    bg.fillRoundedRect(-w / 2, -h - 12, w, h, 14)
+    bg.strokeRoundedRect(-w / 2, -h - 12, w, h, 14)
+    bg.fillTriangle(-9, -12, 9, -12, 0, 1)
+
+    const label = room.add.text(-w / 2 + 16, -12 - h / 2, 'Trabalhando', { fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold', color: '#10243f' })
+    label.setOrigin(0, 0.5)
+    const dots = room.add.text(label.x + label.width + 1, -12 - h / 2, '', { fontFamily: 'Arial', fontSize: '19px', fontStyle: 'bold', color: '#10243f' })
+    dots.setOrigin(0, 0.5)
+
+    const container = room.add.container(pet.x, pet.y - 78, [bg, label, dots])
+    container.setDepth(100001)
+    pet.phWorking = container
+
+    let step = 0
+    const tick = room.time.addEvent({ delay: 400, loop: true, callback: () => { step = (step + 1) % 4; dots.setText('.'.repeat(step)) } })
+    const follow = () => { container.setPosition(pet.x, pet.y - 78); container.setVisible(pet.visible) }
+    room.events.on('update', follow)
+
+    container.once('destroy', () => {
+        tick.remove(false)
+        room.events.off('update', follow)
+        if (pet.phWorking === container) pet.phWorking = null
+    })
+}
