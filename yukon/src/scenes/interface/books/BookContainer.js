@@ -42,7 +42,7 @@ export default class BookContainer extends BaseDynamicWidget {
         // Update button visibility
         this.setButtonsVisible()
 
-        this.enlargeHitAreas()
+        this.fitHitAreas()
 
         if (animate) this.animateTurn(old, this.pages[page], dir)
     }
@@ -79,19 +79,26 @@ export default class BookContainer extends BaseDynamicWidget {
         this.turning = null
     }
 
-    /** As dobras de página (page_left/right, close_*) são pequenas (47x136): aumenta a área de clique em 30 px por lado. */
-    enlargeHitAreas() {
-        const page = this.pages[this.page]
-        if (!page || !page.list) return
-
-        for (const child of page.list) {
+    /**
+     * As dobras (page_left/right, close_*) têm quadro de 130x221 com a arte encostada num canto (deslocamento em spriteSourceSize).
+     * A área de clique padrão cobre o quadrado inteiro; aqui ela passa a ser só a caixa do desenho (hit "pixel perfect" da arte),
+     * pela caixa do quadro base, e o quadro de hover (mais largo) não muda a área.
+     */
+    fitHitAreas(container = this) {
+        container.each(child => {
             const name = child.frame && child.frame.name
-            if (!name || !/^(page_left|page_right|close_left|close_right)$/.test(name) || !child.input || !child.input.hitArea || child.input.phExpanded) continue
 
-            const area = child.input.hitArea
-            if (area.setTo) area.setTo(-30, -30, child.width + 60, child.height + 60)
-            child.input.phExpanded = true
-        }
+            if (name && /^(page_left|page_right|close_left|close_right)$/.test(name) && child.input && child.input.hitArea && !child.input.phFitted) {
+                const ss = child.frame.data && child.frame.data.spriteSourceSize
+
+                if (ss && child.input.hitArea.setTo) {
+                    child.input.hitArea.setTo(ss.x, ss.y, ss.w, ss.h)
+                    child.input.phFitted = true
+                }
+            }
+
+            if (child.list) this.fitHitAreas(child)
+        })
     }
 
     nextPage() {
